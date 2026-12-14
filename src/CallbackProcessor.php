@@ -114,6 +114,16 @@ class EDD_Batch_Callback_Processor extends EDD_Batch_Export {
 	 * @return bool True to continue processing, false when complete.
 	 */
 	public function process_step() {
+		// EDD's own recount tools check here as well as in the AJAX handler,
+		// so a step run any other way is held to the same capability.
+		if ( ! $this->can_export() ) {
+			wp_die(
+				esc_html__( 'You do not have permission to export data.', 'arraypress' ),
+				esc_html__( 'Error', 'arraypress' ),
+				[ 'response' => 403 ]
+			);
+		}
+
 		$items = $this->get_data();
 
 		if ( empty( $items ) ) {

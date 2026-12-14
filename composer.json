@@ -1,6 +1,6 @@
 {
   "name": "arraypress/edd-registrars",
-  "description": "Registration helpers for Easy Digital Downloads: admin columns, download fields, email tags, exporters, export columns, customer stats, log views, recount tools and a log of refused checkouts.",
+  "description": "Registration helpers for Easy Digital Downloads: admin columns, download fields, store settings sections, email tags, exporters, export columns, customer stats, log views, recount tools and a log of refused checkouts.",
   "type": "library",
   "license": "GPL-2.0-or-later",
   "homepage": "https://github.com/arraypress/edd-registrars/",
@@ -39,7 +39,8 @@
       "src/ExporterFunctions.php",
       "src/FieldFunctions.php",
       "src/LogViewFunctions.php",
-      "src/RecountFunctions.php"
+      "src/RecountFunctions.php",
+      "src/SettingsFunctions.php"
     ]
   },
   "config": {

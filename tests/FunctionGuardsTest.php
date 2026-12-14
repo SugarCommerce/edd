@@ -136,6 +136,7 @@ final class FunctionGuardsTest extends TestCase {
 				'edd_register_custom_exporter',
 				'edd_register_custom_exporters',
 				'edd_register_custom_log_view',
+				'edd_register_custom_settings_section',
 				'edd_register_customer_columns',
 				'edd_register_customer_stat',
 				'edd_register_customer_stats',

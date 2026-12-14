@@ -26,6 +26,8 @@ if ( ! function_exists( 'edd_registrars_reset' ) ) {
 		$GLOBALS['edd_registrars'] = [
 			'actions' => [],
 			'log'     => [],
+			'did'     => [],
+			'wrong'   => [],
 		];
 	}
 }
@@ -67,6 +69,49 @@ if ( ! function_exists( 'add_action' ) ) {
 		];
 
 		return true;
+	}
+}
+
+if ( ! function_exists( 'did_action' ) ) {
+	/**
+	 * How many times an action has run: whatever a test set in 'did'.
+	 *
+	 * @param string $hook Hook name.
+	 *
+	 * @return int
+	 */
+	function did_action( string $hook ): int {
+		return (int) ( $GLOBALS['edd_registrars']['did'][ $hook ] ?? 0 );
+	}
+}
+
+if ( ! function_exists( '_doing_it_wrong' ) ) {
+	/**
+	 * Record the notice rather than trigger it.
+	 *
+	 * @param string $function_name Function name.
+	 * @param string $message       Message.
+	 * @param string $version       Version.
+	 *
+	 * @return void
+	 */
+	function _doing_it_wrong( $function_name, $message, $version ): void {
+		$GLOBALS['edd_registrars']['wrong'][] = $function_name;
+	}
+}
+
+if ( ! function_exists( 'wp_die' ) ) {
+	/**
+	 * Throw instead of ending the process, with the response code.
+	 *
+	 * @param string $message Message.
+	 * @param string $title   Title.
+	 * @param array  $args    Arguments.
+	 *
+	 * @return never
+	 */
+	function wp_die( $message = '', $title = '', $args = [] ): never {
+		throw new RuntimeException( (string) $message, (int) ( $args['response'] ?? 500 ) );
 	}
 }
 
@@ -447,6 +492,7 @@ foreach (
 		'FieldFunctions.php',
 		'LogViewFunctions.php',
 		'RecountFunctions.php',
+		'SettingsFunctions.php',
 	] as $entrypoint
 ) {
 	$path = dirname( __DIR__ ) . '/src/' . $entrypoint;

@@ -18,8 +18,10 @@ It replaces eight separate packages that each did one of these.
 * Add a column to the orders, downloads, customers, discounts, licences,
   commissions or subscriptions table, sortable if you want it to be
 * Put fields on a download's settings, its price options, or a sidebar metabox
+* Add a section of fields to a store settings tab, with its posted values
+  kept to each field's options and limits
 * Add a merge tag to EDD's emails, with a preview value so the email tester
-  shows something real
+  shows something real, whenever your plugin boots
 * Ship a CSV exporter, batched, without writing a batch processor
 * Add columns to the exports EDD already has
 * Show a figure on the customer screen alongside EDD's own
@@ -57,6 +59,46 @@ edd_register_order_columns( [
 	],
 ] );
 ```
+
+## A section on the store settings
+
+A section on one of Downloads > Settings' tabs, with EDD's own field arrays.
+Register it on `plugins_loaded` or `init`: EDD reads its settings once, on
+`admin_init`.
+
+```php
+use ArrayPress\EDD\Register\Settings;
+
+add_action( 'init', function () {
+	Settings::register( 'emails', 'contact_form', __( 'Contact Form', 'my-plugin' ), [
+		'contact_form_rate_limit' => [
+			'name' => __( 'Messages per hour', 'my-plugin' ),
+			'type' => 'number',
+			'min'  => 0,
+			'max'  => 100,
+			'std'  => 5,
+		],
+		'contact_form_subjects'   => [
+			'name'     => __( 'Subjects to choose from', 'my-plugin' ),
+			'type'     => 'textarea',
+			'sanitize' => fn( $value, array $field ) => my_clean_lines( $value ),
+		],
+	] );
+} );
+```
+
+On save, a number is cast and kept between `min` and `max`, a checkbox is
+`1` or EDD's `-1`, and a select, radio or multicheck keeps only its options
+(an unknown choice becomes `std`). Text and textareas are left to EDD's own
+type sanitizing. A field's `sanitize` callable replaces the default for that
+field; `'sanitize'` in the fifth argument runs on the whole section last.
+`edd_register_custom_settings_section()` takes the same arguments.
+
+`Settings::keys( 'emails', 'contact_form' )` lists the setting ids that store
+something. An uninstall script loads none of your plugin, so it writes its
+keys out and strips them with sugarcommerce/support's
+`Cleanup::option_keys( 'edd_settings', $keys )`; a test can check that list
+against `Settings::keys()`.
 
 ## EDD conditions
 

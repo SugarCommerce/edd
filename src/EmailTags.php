@@ -39,6 +39,20 @@ class EmailTags {
 	private array $tags = [];
 
 	/**
+	 * How many of the tags have been handed to EDD.
+	 *
+	 * @var int
+	 */
+	private int $sent = 0;
+
+	/**
+	 * Whether EDD has read its tags, so a tag added now goes straight to it.
+	 *
+	 * @var bool
+	 */
+	private bool $live = false;
+
+	/**
 	 * Get or create a factory instance for a plugin
 	 *
 	 * @param string $file Plugin file path
@@ -71,20 +85,39 @@ class EmailTags {
 	/**
 	 * Initialize the factory
 	 *
+	 * Plugins that boot on init are created after plugins_loaded has fired,
+	 * so waiting for it would wait forever: the factory initializes straight
+	 * away then.
+	 *
 	 * @param string $file Plugin file path
 	 */
 	private function __construct( string $file ) {
 		$this->file = $file;
-		add_action( 'plugins_loaded', [ $this, 'initialize' ] );
+
+		if ( did_action( 'plugins_loaded' ) ) {
+			$this->initialize();
+		} else {
+			add_action( 'plugins_loaded', [ $this, 'initialize' ] );
+		}
 	}
 
 	/**
 	 * Initialize the factory
 	 *
+	 * EDD fires edd_add_email_tags once, the first time anything needs its
+	 * tags. Before that the tags wait for it; after it they are handed to
+	 * EDD now, and each tag added later goes to EDD as it is added.
+	 *
 	 * @return void
 	 */
 	public function initialize(): void {
 		if ( ! function_exists( 'EDD' ) ) {
+			return;
+		}
+
+		if ( did_action( 'edd_add_email_tags' ) ) {
+			$this->register_tags();
+
 			return;
 		}
 
@@ -112,16 +145,27 @@ class EmailTags {
 	public function add_tag( EmailTag $tag ): self {
 		$this->tags[] = $tag;
 
+		if ( $this->live ) {
+			$this->register_tags();
+		}
+
 		return $this;
 	}
 
 	/**
 	 * Register all tags with EDD
 	 *
+	 * Each tag is handed over once, however many times this runs, and from
+	 * here on a tag added to the factory is handed over as it is added.
+	 *
 	 * @return void
 	 */
 	public function register_tags(): void {
-		foreach ( $this->tags as $tag ) {
+		$this->live = true;
+
+		foreach ( array_slice( $this->tags, $this->sent ) as $tag ) {
+			++$this->sent;
+
 			edd_add_email_tag(
 				$tag->get_tag(),
 				$tag->get_description(),
