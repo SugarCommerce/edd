@@ -116,7 +116,8 @@ class Settings {
 	 *
 	 * @param string $tab     The tab's id: general, gateways, emails, marketing, styles, taxes, privacy, extensions, misc.
 	 * @param string $section The section's id on that tab.
-	 * @param string $label   The section's name, shown on the tab.
+	 * @param string $label   The section's name, shown on the tab. Ignored for a section already
+	 *                        on the tab (EDD's own, or another plugin's): it keeps its name.
 	 * @param array  $fields  EDD setting fields, keyed by setting id or listed with an `id` each.
 	 *                        A field may carry `sanitize`: a callable( mixed $value, array $field ): mixed.
 	 * @param array  $options {
@@ -269,6 +270,10 @@ class Settings {
 	/**
 	 * Add the section to the tab's list.
 	 *
+	 * A section already on the tab -- one of EDD's own, such as the emails
+	 * tab's `main`, or one another plugin added -- keeps its name, so a
+	 * plugin can put its fields in an existing section without renaming it.
+	 *
 	 * @param mixed $sections The tab's sections, id => name.
 	 *
 	 * @return array
@@ -276,7 +281,9 @@ class Settings {
 	public function add_section( $sections ): array {
 		$sections = is_array( $sections ) ? $sections : [];
 
-		$sections[ $this->section ] = $this->label;
+		if ( ! isset( $sections[ $this->section ] ) ) {
+			$sections[ $this->section ] = $this->label;
+		}
 
 		return $sections;
 	}

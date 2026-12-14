@@ -94,6 +94,10 @@ type sanitizing. A field's `sanitize` callable replaces the default for that
 field; `'sanitize'` in the fifth argument runs on the whole section last.
 `edd_register_custom_settings_section()` takes the same arguments.
 
+A section already on the tab keeps its name: register into EDD's own
+`main` on the emails tab, for example, and your fields join it under
+"General" without renaming it.
+
 `Settings::keys( 'emails', 'contact_form' )` lists the setting ids that store
 something. An uninstall script loads none of your plugin, so it writes its
 keys out and strips them with sugarcommerce/support's

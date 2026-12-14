@@ -95,6 +95,18 @@ final class SettingsTest extends TestCase {
 	}
 
 	/**
+	 * Fields put in a section EDD already has leave its name alone.
+	 */
+	public function test_an_existing_section_keeps_its_name(): void {
+		Settings::register( 'emails', 'main', 'Attachments', [ 'attach_one' => [ 'type' => 'checkbox' ] ] );
+
+		$this->assertSame(
+			[ 'main' => 'General' ],
+			$this->filter( 'edd_settings_sections_emails', [ 'main' => 'General' ] )
+		);
+	}
+
+	/**
 	 * The privacy tab reads its sections through a singular filter.
 	 */
 	public function test_the_privacy_tab_uses_its_own_filter(): void {
