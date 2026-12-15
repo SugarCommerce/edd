@@ -473,31 +473,15 @@ if ( ! function_exists( 'get_post_stati' ) ) {
 	}
 }
 
-require_once dirname( __DIR__ ) . '/vendor/autoload.php';
-
 /*
- * And the global functions again. They are Composer `files` entries, so they
- * already ran when the autoloader was required -- and returned without
- * declaring anything, because they guard on ABSPATH, which did not exist
- * yet. `require`, not `require_once`: the paths are already in the included
- * list, so require_once would do nothing at all.
+ * The global helper files are Composer `files` entries guarded on ABSPATH
+ * (Plugin Check wants every file to refuse direct access), so it is defined
+ * before the autoloader runs them. Without it they would return having
+ * declared nothing, and every test of a helper would fail on an undefined
+ * function -- or, for a helper nothing tests, quietly check nothing.
  */
-foreach (
-	[
-		'ColumnFunctions.php',
-		'CustomerStatFunctions.php',
-		'EmailTagFunctions.php',
-		'ExportColumnFunctions.php',
-		'ExporterFunctions.php',
-		'FieldFunctions.php',
-		'LogViewFunctions.php',
-		'RecountFunctions.php',
-		'SettingsFunctions.php',
-	] as $entrypoint
-) {
-	$path = dirname( __DIR__ ) . '/src/' . $entrypoint;
-
-	if ( is_file( $path ) ) {
-		require $path;
-	}
+if ( ! defined( 'ABSPATH' ) ) {
+	define( 'ABSPATH', dirname( __DIR__ ) . '/' );
 }
+
+require_once dirname( __DIR__ ) . '/vendor/autoload.php';

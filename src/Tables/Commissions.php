@@ -70,7 +70,8 @@ class Commissions extends Columns {
 		$content = $this->render_commission_column_content( $column_name, $commission_id );
 
 		if ( ! empty( $content ) ) {
-			echo $content;
+			// Callback markup: see Downloads::render_column_content_wrapper().
+			echo wp_kses_post( $content );
 		}
 	}
 

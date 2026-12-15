@@ -60,7 +60,8 @@ class Licenses extends Columns {
 
 		foreach ( $custom_columns as $column_name => $column_config ) {
 			add_action( "edd_sl_column_{$column_name}", function ( $item ) use ( $column_name ) {
-				echo $this->render_license_column( $column_name, $item );
+				// Callback markup: see Downloads::render_column_content_wrapper().
+				echo wp_kses_post( $this->render_license_column( $column_name, $item ) );
 			} );
 		}
 	}

@@ -14,6 +14,12 @@
 
 declare( strict_types=1 );
 
+// return, not exit: this is a Composer `files` entry, and ending the process
+// here would end phpunit or phpcs with status 0 and no output.
+if ( ! defined( 'ABSPATH' ) ) {
+	return;
+}
+
 use ArrayPress\EDD\Register\Tables\Downloads;
 use ArrayPress\EDD\Register\Tables\Orders;
 use ArrayPress\EDD\Register\Tables\Customers;

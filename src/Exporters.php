@@ -249,10 +249,28 @@ class Exporters {
                 break;
             default:
                 if ( method_exists( EDD()->html, $field['type'] ) ) {
-                    echo call_user_func( [ EDD()->html, $field['type'] ], $field );
+                    $this->print_edd_html( call_user_func( [ EDD()->html, $field['type'] ], $field ) );
                 }
                 break;
         }
+    }
+
+    /**
+     * Print a control built by EDD's HTML helper (EDD()->html).
+     *
+     * EDD's builder escapes every value and attribute it puts in the
+     * markup, the same as when EDD prints its own export forms. Escaping the
+     * result again would not make it safer: esc_html() would print the tags,
+     * and wp_kses_post() would strip the <select> and <input> elements that
+     * are the whole point. So it is printed as EDD returned it, from this one
+     * place.
+     *
+     * @param mixed $html Markup from an EDD()->html method.
+     *
+     * @return void
+     */
+    private function print_edd_html( $html ): void {
+        echo (string) $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built and escaped by EDD()->html; see the docblock.
     }
 
     /**
@@ -293,7 +311,7 @@ class Exporters {
         ];
 
         $args = wp_parse_args( $field, $defaults );
-        echo EDD()->html->select( $args );
+        $this->print_edd_html( EDD()->html->select( $args ) );
     }
 
     /**
@@ -314,7 +332,7 @@ class Exporters {
         ];
 
         $args = wp_parse_args( $field, $defaults );
-        echo EDD()->html->product_dropdown( $args );
+        $this->print_edd_html( EDD()->html->product_dropdown( $args ) );
     }
 
     /**
@@ -337,7 +355,7 @@ class Exporters {
         ];
 
         $args = wp_parse_args( $field, $defaults );
-        echo EDD()->html->customer_dropdown( $args );
+        $this->print_edd_html( EDD()->html->customer_dropdown( $args ) );
     }
 
     /**
@@ -359,7 +377,7 @@ class Exporters {
         ];
 
         $args = wp_parse_args( $field, $defaults );
-        echo EDD()->html->user_dropdown( $args );
+        $this->print_edd_html( EDD()->html->user_dropdown( $args ) );
     }
 
     /**
@@ -378,7 +396,7 @@ class Exporters {
         ];
 
         $args = wp_parse_args( $field, $defaults );
-        echo EDD()->html->category_dropdown( $args['name'], $args['selected'] );
+        $this->print_edd_html( EDD()->html->category_dropdown( $args['name'], $args['selected'] ) );
     }
 
     /**
@@ -399,7 +417,7 @@ class Exporters {
         ];
 
         $args = wp_parse_args( $field, $defaults );
-        echo EDD()->html->discount_dropdown( $args );
+        $this->print_edd_html( EDD()->html->discount_dropdown( $args ) );
     }
 
     /**
@@ -420,7 +438,7 @@ class Exporters {
         ];
 
         $args = wp_parse_args( $field, $defaults );
-        echo EDD()->html->country_select( $args );
+        $this->print_edd_html( EDD()->html->country_select( $args ) );
     }
 
     /**
@@ -439,7 +457,7 @@ class Exporters {
         ];
 
         $args = wp_parse_args( $field, $defaults );
-        echo EDD()->html->region_select( $args );
+        $this->print_edd_html( EDD()->html->region_select( $args ) );
     }
 
     /**
@@ -463,7 +481,7 @@ class Exporters {
         ];
 
         $args = wp_parse_args( $field, $defaults );
-        echo EDD()->html->select( $args );
+        $this->print_edd_html( EDD()->html->select( $args ) );
     }
 
     /**
@@ -485,12 +503,12 @@ class Exporters {
             </label>
             <span id="edd-<?php echo esc_attr( $field['id'] ); ?>-start-wrap">
                 <?php
-                echo EDD()->html->date_field( [
+                $this->print_edd_html( EDD()->html->date_field( [
 					'id'          => $field['id'] . '-start',
 					'class'       => 'edd-export-start',
 					'name'        => $field['name'] . '-start',
 					'placeholder' => _x( 'From', 'date filter', 'arraypress' ),
-                ] );
+                ] ) );
                 ?>
             </span>
             <label for="<?php echo esc_attr( $field['id'] ); ?>-end" class="screen-reader-text">
@@ -498,12 +516,12 @@ class Exporters {
             </label>
             <span id="edd-<?php echo esc_attr( $field['id'] ); ?>-end-wrap">
                 <?php
-                echo EDD()->html->date_field( [
+                $this->print_edd_html( EDD()->html->date_field( [
 					'id'          => $field['id'] . '-end',
 					'class'       => 'edd-export-end',
 					'name'        => $field['name'] . '-end',
 					'placeholder' => _x( 'To', 'date filter', 'arraypress' ),
-                ] );
+                ] ) );
                 ?>
             </span>
         </fieldset>
@@ -527,11 +545,11 @@ class Exporters {
             <label for="<?php echo esc_attr( $field['id'] ); ?>_month" class="screen-reader-text">
                 <?php echo esc_html( $field['month_label'] ?? __( 'Select month', 'arraypress' ) ); ?>
             </label>
-            <?php echo EDD()->html->month_dropdown( $field['name'] . '_month', 0, $field['id'], true ); ?>
+            <?php $this->print_edd_html( EDD()->html->month_dropdown( $field['name'] . '_month', 0, $field['id'], true ) ); ?>
             <label for="<?php echo esc_attr( $field['id'] ); ?>_year" class="screen-reader-text">
                 <?php echo esc_html( $field['year_label'] ?? __( 'Select year', 'arraypress' ) ); ?>
             </label>
-            <?php echo EDD()->html->year_dropdown( $field['name'] . '_year', 0, 5, 0, $field['id'] ); ?>
+            <?php $this->print_edd_html( EDD()->html->year_dropdown( $field['name'] . '_year', 0, 5, 0, $field['id'] ) ); ?>
         </fieldset>
         <?php
     }

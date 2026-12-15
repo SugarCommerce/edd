@@ -84,7 +84,11 @@ class Downloads extends Columns {
 	 * @return void
 	 */
 	public function render_column_content_wrapper( string $column_name, int $download_id ): void {
-		echo $this->render_column_content( '', $column_name, $download_id );
+		// A display_callback returns markup of its own, so the cell goes out
+		// through wp_kses_post(): links, badges and data attributes survive,
+		// script does not. The built-in cells are escaped already and pass
+		// through unchanged.
+		echo wp_kses_post( $this->render_column_content( '', $column_name, $download_id ) );
 	}
 
 	/**
