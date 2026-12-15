@@ -26,6 +26,8 @@ It replaces eight separate packages that each did one of these.
 * Make sure an email your plugin adds to Downloads > Emails is sent the
   first time, on a store where nobody has opened that screen yet
 * Ship a CSV exporter, batched, without writing a batch processor
+* Add an importer to Tools > Import on EDD's own batch importer: one empty
+  class and a callback for each row, with refused rows listed at the end
 * Add columns to the exports EDD already has
 * Show a figure on the customer screen alongside EDD's own
 * Add a view to the logs screen

@@ -1,0 +1,281 @@
+<?php
+/**
+ * An EDD batch importer that hands each row to a callback
+ *
+ * @package     ArrayPress\EDD\Register\Importers
+ * @copyright   Copyright 2026, ArrayPress Limited
+ * @license     GPL-2.0-or-later
+ * @version     1.0.0
+ * @author      David Sherlock
+ */
+
+declare( strict_types=1 );
+
+namespace ArrayPress\EDD\Register\Importers;
+
+use ArrayPress\EDD\Register\Importers;
+use EDD_Batch_Import;
+use SplFileObject;
+
+/**
+ * Class RowImport
+ *
+ * EDD's batch importer with the loop written once: each row the owner
+ * matched to fields goes to the importer's `process` callback, a step of
+ * rows at a time; a row it refuses is listed, with its line and why, when
+ * the import finishes. A plugin's importer is an empty global class that
+ * extends this (see Importers). Only loaded when EDD runs an import, once
+ * EDD_Batch_Import is.
+ */
+class RowImport extends EDD_Batch_Import {
+
+	/**
+	 * The importer's settings, from Importers.
+	 *
+	 * @var array<string, mixed>
+	 */
+	protected array $importer = [];
+
+	/**
+	 * Read the settings and start each field unmatched.
+	 *
+	 * @return void
+	 */
+	public function init() {
+		$this->importer        = (array) Importers::get( static::class );
+		$this->per_step        = max( 1, (int) ( $this->importer['per_step'] ?? 20 ) );
+		$this->capability_type = (string) ( $this->importer['capability'] ?? 'manage_shop_settings' );
+		$this->field_mapping   = array_fill_keys( array_keys( (array) ( $this->importer['fields'] ?? [] ) ), '' );
+	}
+
+	/**
+	 * The file's rows, each by its header: read as CSV, so a cell may hold
+	 * commas, quotes or line breaks, and a spreadsheet's byte-order mark is
+	 * dropped.
+	 *
+	 * @param mixed $file The uploaded file.
+	 *
+	 * @return array<int, array<string, string>>
+	 */
+	public function get_csv_file( $file ) {
+		$this->file = (string) $file;
+		$rows       = [];
+		$header     = null;
+
+		try {
+			$csv = new SplFileObject( $this->file );
+		} catch ( \RuntimeException $e ) {
+			return [];
+		}
+
+		$csv->setFlags( SplFileObject::READ_CSV | SplFileObject::SKIP_EMPTY | SplFileObject::READ_AHEAD );
+
+		foreach ( $csv as $cells ) {
+			if ( ! is_array( $cells ) || [ null ] === $cells ) {
+				continue;
+			}
+
+			$cells = array_map( static fn( $cell ): string => (string) $cell, $cells );
+
+			if ( null === $header ) {
+				$cells[0] = (string) preg_replace( '/^\xEF\xBB\xBF/', '', $cells[0] );
+				$header   = $cells;
+
+				continue;
+			}
+
+			$cells  = array_slice( array_pad( $cells, count( $header ), '' ), 0, count( $header ) );
+			$rows[] = array_combine( $header, $cells );
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * One step's rows.
+	 *
+	 * @return bool Whether there is more to do.
+	 */
+	public function process_step() {
+		if ( ! $this->can_import() ) {
+			wp_die( esc_html__( 'You do not have permission to import data.', 'arraypress' ), esc_html__( 'Error', 'arraypress' ), [ 'response' => 403 ] );
+		}
+
+		$offset = ( max( 1, (int) $this->step ) - 1 ) * $this->per_step;
+
+		if ( $offset >= (int) $this->total ) {
+			$this->done = true;
+
+			// EDD deletes the file and says "Import complete"; with rows
+			// skipped, that is said here, with the list.
+			if ( [] !== $this->skipped() && function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) {
+				$this->finish();
+			}
+
+			return false;
+		}
+
+		foreach ( array_slice( (array) $this->csv, $offset, $this->per_step, true ) as $index => $row ) {
+			$this->row( (array) $row, $index + 2 );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Hand one row, by field, to the importer.
+	 *
+	 * @param array<string, string> $row  The row, by column.
+	 * @param int                   $line Its line in the file (the header is 1).
+	 *
+	 * @return void
+	 */
+	protected function row( array $row, int $line ): void {
+		$values = [];
+
+		foreach ( $this->field_mapping as $field => $column ) {
+			if ( '' !== (string) $column && array_key_exists( $column, $row ) ) {
+				$values[ $field ] = $row[ $column ];
+			}
+		}
+
+		$result = call_user_func( $this->importer['process'], $values, $line );
+
+		if ( is_wp_error( $result ) ) {
+			$this->skip( $line, (string) ( $values[ $this->importer['name_field'] ?? 'name' ] ?? '' ), $result->get_error_message() );
+		}
+	}
+
+	/**
+	 * How far along, out of 100.
+	 *
+	 * @return int|float
+	 */
+	public function get_percentage_complete() {
+		if ( (int) $this->total <= 0 ) {
+			return 100;
+		}
+
+		return min( 100, ( (int) $this->step * $this->per_step / (int) $this->total ) * 100 );
+	}
+
+	/**
+	 * Where "View imported …" goes.
+	 *
+	 * @return string
+	 */
+	public function get_list_table_url() {
+		return (string) ( $this->importer['list_url'] ?? '' );
+	}
+
+	/**
+	 * What was imported.
+	 *
+	 * @return string
+	 */
+	public function get_import_type_label() {
+		return (string) ( $this->importer['label'] ?? '' );
+	}
+
+	/**
+	 * The rows skipped so far, kept between steps.
+	 *
+	 * @return array<int, array{line: int, name: string, reason: string}>
+	 */
+	public function skipped(): array {
+		$skipped = get_transient( $this->skipped_key() );
+
+		return is_array( $skipped ) ? $skipped : [];
+	}
+
+	/**
+	 * The message at the end, with each skipped row and why.
+	 *
+	 * @return string HTML.
+	 */
+	public function message(): string {
+		$message = sprintf(
+			/* translators: 1: URL of the list, 2: what was imported */
+			__( 'Import complete! <a href="%1$s">View imported %2$s</a>.', 'arraypress' ),
+			esc_url( $this->get_list_table_url() ),
+			esc_html( $this->get_import_type_label() )
+		);
+		$skipped = $this->skipped();
+
+		if ( [] === $skipped ) {
+			return $message;
+		}
+
+		$items = '';
+
+		foreach ( $skipped as $row ) {
+			$items .= '<li>' . esc_html(
+				'' !== $row['name']
+					/* translators: 1: line in the file, 2: the row's name, 3: why it was skipped */
+					? sprintf( __( 'Line %1$d (%2$s): %3$s', 'arraypress' ), $row['line'], $row['name'], $row['reason'] )
+					/* translators: 1: line in the file, 2: why it was skipped */
+					: sprintf( __( 'Line %1$d: %2$s', 'arraypress' ), $row['line'], $row['reason'] )
+			) . '</li>';
+		}
+
+		return $message . '</p><p>' . esc_html(
+			sprintf(
+				/* translators: %d: how many rows were not imported */
+				_n( '%d row was not imported:', '%d rows were not imported:', count( $skipped ), 'arraypress' ),
+				count( $skipped )
+			)
+		) . '</p><ul class="ul-disc">' . $items . '</ul><p>';
+	}
+
+	/**
+	 * Note a row that was not imported.
+	 *
+	 * @param int    $line   Its line.
+	 * @param string $name   What it was called.
+	 * @param string $reason Why.
+	 *
+	 * @return void
+	 */
+	protected function skip( int $line, string $name, string $reason ): void {
+		$skipped   = $this->skipped();
+		$skipped[] = [
+			'line'   => $line,
+			'name'   => $name,
+			'reason' => $reason,
+		];
+
+		set_transient( $this->skipped_key(), $skipped, DAY_IN_SECONDS );
+	}
+
+	/**
+	 * End the run with the list: what EDD would do next (delete the file,
+	 * say it is done), with the skipped rows added.
+	 *
+	 * @return void
+	 */
+	protected function finish(): void {
+		$message = $this->message();
+
+		delete_transient( $this->skipped_key() );
+
+		if ( '' !== (string) $this->file && file_exists( (string) $this->file ) ) {
+			wp_delete_file( (string) $this->file );
+		}
+
+		wp_send_json_success(
+			[
+				'step'    => 'done',
+				'message' => $message,
+			]
+		);
+	}
+
+	/**
+	 * Where this run's skipped rows are kept.
+	 *
+	 * @return string
+	 */
+	private function skipped_key(): string {
+		return 'edd_registrars_import_skipped_' . md5( static::class . '|' . (string) $this->file . '|' . get_current_user_id() );
+	}
+}
