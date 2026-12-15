@@ -20,6 +20,7 @@ It replaces eight separate packages that each did one of these.
 * Put fields on a download's settings, its price options, or a sidebar metabox
 * Add a section of fields to a store settings tab, with its posted values
   kept to each field's options and limits
+* Name your own pages in EDD's header bar, rather than "Fee-rules-test"
 * Add a merge tag to EDD's emails, with a preview value so the email tester
   shows something real, whenever your plugin boots
 * Make sure an email your plugin adds to Downloads > Emails is sent the
