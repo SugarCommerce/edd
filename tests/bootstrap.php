@@ -453,6 +453,57 @@ if ( ! function_exists( 'edd_add_email_tag' ) ) {
 }
 
 /*
+ * EDD's emails table and email registry, for Emails: rows are kept by email id
+ * in $GLOBALS['edd_registrars_emails'], and the registry hands out the
+ * templates in $GLOBALS['edd_registrars_email_templates'].
+ */
+if ( ! function_exists( 'edd_get_email' ) ) {
+	/**
+	 * An email's row, or false when it is not installed.
+	 *
+	 * @param string $email_id The email's id.
+	 *
+	 * @return object|false
+	 */
+	function edd_get_email( $email_id ) {
+		return $GLOBALS['edd_registrars_emails'][ $email_id ] ?? false;
+	}
+}
+
+if ( ! function_exists( 'edd_get_email_registry' ) ) {
+	/**
+	 * EDD's email registry: only the template lookup.
+	 *
+	 * @return object
+	 */
+	function edd_get_email_registry(): object {
+		return new class() {
+			/**
+			 * The template registered for an email, or false.
+			 *
+			 * @param string $email_id The email's id.
+			 *
+			 * @return object|false
+			 */
+			public function get_email_by_id( $email_id ) {
+				return $GLOBALS['edd_registrars_email_templates'][ $email_id ] ?? false;
+			}
+		};
+	}
+}
+
+if ( ! function_exists( 'current_filter' ) ) {
+	/**
+	 * The filter being run, as a test sets it.
+	 *
+	 * @return string
+	 */
+	function current_filter(): string {
+		return $GLOBALS['edd_registrars_current_filter'] ?? '';
+	}
+}
+
+/*
  * The lists EDD's conditions offer as options, read when a group is built.
  */
 foreach ( [

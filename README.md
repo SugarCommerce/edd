@@ -22,6 +22,8 @@ It replaces eight separate packages that each did one of these.
   kept to each field's options and limits
 * Add a merge tag to EDD's emails, with a preview value so the email tester
   shows something real, whenever your plugin boots
+* Make sure an email your plugin adds to Downloads > Emails is sent the
+  first time, on a store where nobody has opened that screen yet
 * Ship a CSV exporter, batched, without writing a batch processor
 * Add columns to the exports EDD already has
 * Show a figure on the customer screen alongside EDD's own
@@ -59,6 +61,23 @@ edd_register_order_columns( [
 	],
 ] );
 ```
+
+## An email added to Downloads > Emails
+
+EDD keeps each email's wording and on/off switch in a row of its emails
+table, added the first time Downloads > Emails lists the email. Sent before
+then, EDD's own install answers false and the email is dropped without a
+word. Name your emails once, where you register them:
+
+```php
+use ArrayPress\EDD\Register\Emails;
+
+Emails::install_before_sending( 'my_plugin_receipt', 'my_plugin_alert' );
+```
+
+Every send of those emails, from anywhere, then installs the row first when it
+is missing. An email the store owner switched off stays off.
+`Emails::ensure_installed( 'my_plugin_receipt' )` installs one row directly.
 
 ## A section on the store settings
 
