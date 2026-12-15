@@ -32,6 +32,9 @@ It replaces eight separate packages that each did one of these.
 * Show a figure on the customer screen alongside EDD's own
 * Add a view to the logs screen
 * Add a tool to the recount screen, with the batch loop handled
+* Register your plugin's abilities as EDD's own (`edd/<slug>`), from short
+  definitions, so they sit in EDD's category and its "let AI change store
+  data" switch covers every write
 * Keep a log of refused checkouts in EDD's own logs table, with a list, a
   "let them through" action, a daily clear-out and personal data export
 * Give a sugarcommerce/conditions rule set EDD's conditions — cart, checkout,
@@ -171,6 +174,58 @@ Fixed on the way: the cart's product-age conditions (average, newest, oldest,
 median) compared a UTC publish date with the site's local time, so every
 age was off by the site's UTC offset.
 
+## Abilities on EDD's list
+
+EDD 3.7.1 registers its abilities from one list, `edd/abilities/registered`,
+under its own `edd` category, and refuses every write ability until the store
+owner turns on Downloads > Tools > AI's "let abilities change store data". Put
+a plugin's abilities on that list and they are EDD's in every way: named
+`edd/<slug>`, beside EDD's own, behind the same switch.
+
+EDD builds each ability with `new $class()`, so each one names a class: an
+empty one in your plugin, extending this package's `ReadAbility` (for `read`)
+or `WriteAbility` (for `write` and `destroy`). The class finds its definition
+by its own name; everything else is the definition.
+
+```php
+use ArrayPress\EDD\Register\Abilities;
+
+final class ThingList extends Abilities\ReadAbility {}
+final class ThingCreate extends Abilities\WriteAbility {}
+
+Abilities::register( 'my_plugin', [
+	'capability' => 'manage_shop_settings',
+	'abilities'  => static fn (): array => [
+		'my-thing-list'   => [
+			'class'       => ThingList::class,
+			'label'       => __( 'List things', 'my-plugin' ),
+			'description' => __( 'Every thing, newest first.', 'my-plugin' ),
+			'kind'        => 'read',
+			'input'       => [ 'search' => [ 'type' => 'string' ] ],
+			'execute'     => [ Things::class, 'list' ],
+		],
+		'my-thing-create' => [
+			'class'    => ThingCreate::class,
+			'kind'     => 'write',
+			'input'    => [ 'name' => [ 'type' => 'string' ], 'order' => [ 'type' => 'integer' ] ],
+			'required' => [ 'name' ],
+			'execute'  => [ Things::class, 'create' ],
+			// The order it changed: EDD notes on it who changed it.
+			'note'     => static fn ( array $input, array $answer ): ?array => [ $input['order'], 'order' ],
+		],
+	],
+] );
+```
+
+The definitions are the ones sugarcommerce/rules and sugarcommerce/rest take
+(`label`, `description`, `kind`, `input`, `required`, `output`, `execute`,
+`capability`, `annotations`, `meta`), plus `class` and `note`. EDD checks the
+input against the schema, refusing properties it does not name, before
+`execute` runs. `meta` is added to EDD's, so sugarcommerce/cli's `meta.cli`
+still reaches the command line. A write whose class is a `ReadAbility` is left
+off the list, so nothing that changes the store slips past the switch.
+`Abilities::names( 'my_plugin' )` lists the full names.
+
 ## A log of refused checkouts
 
 A plugin that refuses checkouts (by country, IP address or anything else)
@@ -215,7 +270,8 @@ shows. Its tests run in their own process: `phpunit -c phpunit-refusals.xml.dist
 
 * PHP 8.3 or later
 * WordPress 7.2 or later
-* Easy Digital Downloads 3.0 or later (3.7 for the refused-checkout log)
+* Easy Digital Downloads 3.0 or later (3.7 for the refused-checkout log, 3.7.1
+  for the abilities)
 * sugarcommerce/columns (the table columns' base class; it replaced
   arraypress/wp-register-columns, and wp-array-utils is no longer needed)
 * sugarcommerce/conditions, for the EDD conditions only
