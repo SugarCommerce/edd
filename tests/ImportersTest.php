@@ -215,5 +215,29 @@ namespace ArrayPress\EDD\Register\Tests {
 
 			unlink( $file );
 		}
+
+		/**
+		 * A backslash is a letter like any other in a CSV file. Read as an
+		 * escape, one at the end of a quoted cell ran that cell into the
+		 * next row: two rows came in as one, under the wrong code.
+		 */
+		public function test_a_cell_ending_in_a_backslash_does_not_take_the_next_row_with_it(): void {
+			$this->register();
+
+			$file = tempnam( sys_get_temp_dir(), 'csv' );
+			file_put_contents( $file, "id,name,Price\n1,\"Files in C:\\\",10\n2,\"Next\",20\n" );
+
+			$import = new \Edd_Registrars_Test_Rules_Import( $file, 1 );
+
+			unlink( $file );
+
+			$this->assertSame(
+				[
+					[ 'id' => '1', 'name' => 'Files in C:\\', 'Price' => '10' ],
+					[ 'id' => '2', 'name' => 'Next', 'Price' => '20' ],
+				],
+				$import->csv
+			);
+		}
 	}
 }

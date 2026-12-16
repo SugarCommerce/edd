@@ -15,7 +15,6 @@ namespace ArrayPress\EDD\Register\Importers;
 
 use ArrayPress\EDD\Register\Importers;
 use EDD_Batch_Import;
-use SplFileObject;
 
 /**
  * Class RowImport
@@ -62,16 +61,17 @@ class RowImport extends EDD_Batch_Import {
 		$rows       = [];
 		$header     = null;
 
-		try {
-			$csv = new SplFileObject( $this->file );
-		} catch ( \RuntimeException $e ) {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- a file read row by row, which WP_Filesystem cannot do: a cell may hold a line break.
+		$csv = is_file( $this->file ) && is_readable( $this->file ) ? fopen( $this->file, 'rb' ) : false;
+
+		if ( false === $csv ) {
 			return [];
 		}
 
-		$csv->setFlags( SplFileObject::READ_CSV | SplFileObject::SKIP_EMPTY | SplFileObject::READ_AHEAD );
-
-		foreach ( $csv as $cells ) {
-			if ( ! is_array( $cells ) || [ null ] === $cells ) {
+		// No escape character: PHP's default is a backslash, which no
+		// spreadsheet writes, and a cell ending in one ran on into the next row.
+		while ( false !== ( $cells = fgetcsv( $csv, null, ',', '"', '' ) ) ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition
+			if ( [ null ] === $cells ) {
 				continue;
 			}
 
@@ -87,6 +87,9 @@ class RowImport extends EDD_Batch_Import {
 			$cells  = array_slice( array_pad( $cells, count( $header ), '' ), 0, count( $header ) );
 			$rows[] = array_combine( $header, $cells );
 		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- see above.
+		fclose( $csv );
 
 		return $rows;
 	}
