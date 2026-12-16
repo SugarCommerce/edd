@@ -123,6 +123,39 @@ final class ConditionsTest extends TestCase {
 	}
 
 	/**
+	 * EDD saves card_state, card_city and card_zip with the order and reads
+	 * no other name for them. A shopper who adds billing_state to the form
+	 * is judged by what the order will say, not by what they added.
+	 */
+	public function test_an_address_field_edd_does_not_read_cannot_stand_in_for_the_one_it_saves(): void {
+		$args = [
+			'posted' => [
+				'card_state'    => 'CA',
+				'card_city'     => 'Los Angeles',
+				'card_zip'      => '90210',
+				'billing_state' => 'NY',
+				'billing_city'  => 'New York',
+				'billing_zip'   => '',
+				'edd_address'   => [
+					'state' => 'TX',
+					'city'  => 'Austin',
+					'zip'   => '73301',
+				],
+			],
+		];
+
+		$this->assertSame( 'CA', Checkout::get_region( $args ) );
+		$this->assertSame( 'Los Angeles', Checkout::get_city( $args ) );
+		$this->assertSame( '90210', Checkout::get_postcode( $args ) );
+
+		// The other names still answer where there is nothing else.
+		unset( $args['posted']['card_state'], $args['posted']['card_city'], $args['posted']['card_zip'] );
+
+		$this->assertSame( 'NY', Checkout::get_region( $args ) );
+		$this->assertSame( 'New York', Checkout::get_city( $args ) );
+	}
+
+	/**
 	 * The counts hook onto this copy's prefixed filters, late, and only the
 	 * kinds EDD's tables can answer.
 	 */

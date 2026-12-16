@@ -123,9 +123,9 @@ class Checkout {
 	 */
 	public static function get_region( array $args ): string {
 		return self::posted( $args, [
+			'card_state',
 			'billing_state',
 			'edd_address.state',
-			'card_state',
 		] );
 	}
 
@@ -138,9 +138,9 @@ class Checkout {
 	 */
 	public static function get_city( array $args ): string {
 		return self::posted( $args, [
+			'card_city',
 			'billing_city',
 			'edd_address.city',
-			'card_city',
 		] );
 	}
 
@@ -153,9 +153,9 @@ class Checkout {
 	 */
 	public static function get_postcode( array $args ): string {
 		return self::posted( $args, [
+			'card_zip',
 			'billing_zip',
 			'edd_address.zip',
-			'card_zip',
 		] );
 	}
 
@@ -222,6 +222,10 @@ class Checkout {
 	 * a way to knock the whole rule set out from the checkout page. An array
 	 * is no value, and a string is unslashed and sanitized like any other
 	 * request field.
+	 *
+	 * The key EDD itself saves the order from goes first in every list. With
+	 * another name ahead of it, a shopper could add that one to the form and
+	 * be judged by an address the order never had.
 	 *
 	 * @param array    $args The condition arguments.
 	 * @param string[] $keys The posted keys to try, in order.
