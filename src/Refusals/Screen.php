@@ -12,12 +12,12 @@ declare( strict_types=1 );
 
 namespace ArrayPress\EDD\Register\Refusals;
 
-use SugarCommerce\Tables\Tables;
+use SugarCommerce\ListTables\Tables;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * A sugarcommerce/tables list under EDD's Downloads menu: newest first,
+ * A sugarcommerce/list-tables list under EDD's Downloads menu: newest first,
  * narrowed by reason and by how long ago, searched by what was refused or
  * the email given.
  *
@@ -50,7 +50,7 @@ final class Screen {
 	public function __construct( private readonly Log $log ) {}
 
 	/**
-	 * Register the list with sugarcommerce/tables.
+	 * Register the list with sugarcommerce/list-tables.
 	 *
 	 * @return void
 	 * @since 1.0.0
@@ -114,7 +114,7 @@ final class Screen {
 	}
 
 	/**
-	 * The list, as sugarcommerce/tables takes it.
+	 * The list, as sugarcommerce/list-tables takes it.
 	 *
 	 * @return array<string, mixed>
 	 * @since 1.0.0

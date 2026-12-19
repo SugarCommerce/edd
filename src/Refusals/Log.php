@@ -28,7 +28,7 @@ defined( 'ABSPATH' ) || exit;
  * What a Log does, once listen() has hooked it:
  *
  * * writes an entry for a refusal (record()), with the cart and the email;
- * * lists them on a screen of their own (Screen, on sugarcommerce/tables);
+ * * lists them on a screen of their own (Screen, on sugarcommerce/list-tables);
  * * clears out entries older than the plugin's setting, a bounded batch a
  *   day (sugarcommerce/data's Retention, on WP-Cron);
  * * answers WordPress's personal data export and erasure for an address

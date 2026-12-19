@@ -25,7 +25,7 @@
   ],
   "suggest": {
     "sugarcommerce/conditions": "For the EDD conditions in ArrayPress\\EDD\\Register\\Conditions (cart, checkout, customer, order, product, store, commission, recipient) and the EDD velocity counts.",
-    "sugarcommerce/tables": "With sugarcommerce/data and sugarcommerce/privacy, for the refused-checkout log in ArrayPress\\EDD\\Register\\Refusals (its list, clear-out and personal data export)."
+    "sugarcommerce/list-tables": "With sugarcommerce/data and sugarcommerce/privacy, for the refused-checkout log in ArrayPress\\EDD\\Register\\Refusals (its list, clear-out and personal data export)."
   },
   "autoload": {
     "psr-4": {
@@ -73,7 +73,7 @@
     "sugarcommerce/conditions": "dev-main",
     "sugarcommerce/data": "dev-main",
     "sugarcommerce/privacy": "dev-main",
-    "sugarcommerce/tables": "dev-main",
+    "sugarcommerce/list-tables": "dev-main",
     "wp-coding-standards/wpcs": "^3.4"
   },
   "autoload-dev": {

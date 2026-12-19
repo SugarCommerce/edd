@@ -233,11 +233,11 @@ writes each refusal to EDD's `edd_logs` under its own log type: the reason,
 what was refused (the title, so the list's search finds it), the email (the
 content), the rule that matched, the cart's total and products. There is no
 new table. `Refusals\Refusals::register()` also lists them under Downloads on
-sugarcommerce/tables, filtered by reason and period, with the plugin's own
+sugarcommerce/list-tables, filtered by reason and period, with the plugin's own
 row actions asked first in a dialog. It clears out entries older than the
 plugin's setting from a daily WP-Cron job in bounded batches, answers
 WordPress's personal data export and erasure for an address, and names the
-type in EDD 3.7's log registry. Require `sugarcommerce/tables`,
+type in EDD 3.7's log registry. Require `sugarcommerce/list-tables`,
 `sugarcommerce/data` and `sugarcommerce/privacy` alongside this library to
 use it.
 
@@ -275,7 +275,7 @@ shows. Its tests run in their own process: `phpunit -c phpunit-refusals.xml.dist
 * sugarcommerce/columns (the table columns' base class; it replaced
   arraypress/wp-register-columns, and wp-array-utils is no longer needed)
 * sugarcommerce/conditions, for the EDD conditions only
-* sugarcommerce/tables, data and privacy, for the refused-checkout log only
+* sugarcommerce/list-tables, data and privacy, for the refused-checkout log only
 
 ## License
 
