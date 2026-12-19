@@ -1,43 +1,41 @@
 # EDD
 
-Adds columns, fields, email tags, exporters and tools to Easy Digital Downloads
-without writing the hook plumbing each one normally needs.
+Thin helpers for Easy Digital Downloads add-ons: columns, settings, email
+tags, exports, imports, logs and abilities, on EDD's own systems.
 
 ## What it does
 
-Every extension point EDD offers — a column on the orders table, a field on a
-download, a tag in an email, a CSV export, a recount tool — is reached through
-a different hook, with a different callback signature and a different set of
-things you have to remember. This registers all of them the same way: describe
-what you want as an array, and the wiring is done.
+EDD already has a place for most things an add-on adds: a registry for CSV
+exports, a batch importer, a recount screen, log views, a settings API, an
+email tag handler, a list of abilities. Each is reached through a different
+hook with its own callback signature. This hands your additions to those
+systems from one short array each, and fills the few gaps EDD leaves (a CSV
+reader that keeps quoted line breaks, a settings sanitiser that holds a
+select to its options), never a second copy of what EDD does.
 
 ## Features
 
-* Add a column to the orders, downloads, customers, discounts, licences,
-  commissions or subscriptions table, sortable if you want it to be
-* Put fields on a download's settings, its price options, or a sidebar metabox
+* Add a column to the downloads or customers list, sortable on downloads
 * Add a section of fields to a store settings tab, with its posted values
   kept to each field's options and limits
 * Name your own pages in EDD's header bar, rather than "Fee-rules-test"
-* Add a merge tag to EDD's emails, with a preview value so the email tester
-  shows something real, whenever your plugin boots
+* Add a merge tag to EDD's emails, with a callback that cannot break the email
 * Make sure an email your plugin adds to Downloads > Emails is sent the
   first time, on a store where nobody has opened that screen yet
-* Ship a CSV exporter, batched, without writing a batch processor
+* Add a CSV export to Reports > Export, its form drawn with EDD's own fields
 * Add an importer to Tools > Import on EDD's own batch importer: one empty
   class and a callback for each row, with refused rows listed at the end
 * Add columns to the exports EDD already has
-* Show a figure on the customer screen alongside EDD's own
-* Add a view to the logs screen
-* Add a tool to the recount screen, with the batch loop handled
+* Add a view to Tools > Logs, or a tool to the recount screen
 * Register your plugin's abilities as EDD's own (`edd/<slug>`), from short
   definitions, so they sit in EDD's category and its "let AI change store
   data" switch covers every write
-* Keep a log of refused checkouts in EDD's own logs table, with a list, a
-  "let them through" action, a daily clear-out and personal data export
+* Keep a log of refused checkouts in EDD's own logs table, with a view on
+  Tools > Logs, a "let them through" action, a daily clear-out and personal
+  data export
 * Give a sugarcommerce/conditions rule set EDD's conditions — cart, checkout,
   customer, order, product, store, commission and recipient — and answer its
-  velocity rules from EDD's order tables
+  velocity rules from EDD's orders
 
 ## Installation
 
@@ -47,31 +45,27 @@ composer require sugarcommerce/edd
 
 ## Quick start
 
-A column showing what each order was worth in the customer's own currency,
-sortable, on the orders table:
+A sortable sale price column on the downloads list, after EDD's price:
 
 ```php
-use SugarCommerce\EDD\Tables\Orders;
+use SugarCommerce\EDD\Tables\Downloads;
 
 add_action( 'admin_init', function () {
-	new Orders( [
-		'local_total' => [
-			'label'            => __( 'Local total', 'my-plugin' ),
+	Downloads::register( [
+		'sale_price' => [
+			'label'            => __( 'Sale Price', 'my-plugin' ),
+			'position'         => 'after:price',
 			'sortable'         => true,
-			'position'         => 'after:amount',
-			'display_callback' => function ( $order ) {
-				return edd_currency_filter(
-					edd_format_amount( $order->total ),
-					$order->currency
-				);
-			},
+			'numeric'          => true,
+			'meta_key'         => '_my_sale_price',
+			'display_callback' => fn( $value ) => '' === $value ? '&mdash;' : edd_currency_filter( edd_format_amount( $value ) ),
 		],
 	] );
 } );
 ```
 
-The other tables have their own class beside it: `Downloads`, `Customers`,
-`Discounts`, `Licenses`, `Commissions` and `Subscriptions`.
+`Customers::register()` takes the same shape for the customers list. EDD's
+customer table cannot sort an added column.
 
 ## An email added to Downloads > Emails
 
@@ -88,7 +82,6 @@ Emails::install_before_sending( 'my_plugin_receipt', 'my_plugin_alert' );
 
 Every send of those emails, from anywhere, then installs the row first when it
 is missing. An email the store owner switched off stays off.
-`Emails::ensure_installed( 'my_plugin_receipt' )` installs one row directly.
 
 ## A section on the store settings
 
@@ -162,8 +155,9 @@ pass whole or pick from; `Conditions\Conditions::get_all()` is every group.
 answer orders by IP or email, distinct emails/IPs, failed orders and
 same-product orders — unless a filter at an earlier priority already
 answered. Blocked attempts and card fingerprints are not EDD's to count.
-The same-product counts read `product_ids` from the rule's arguments;
-`Conditions\Velocity::cart_product_ids()` gives the live cart's.
+The same-product counts read `product_ids` from the rule's arguments.
+Refunds are not orders here: EDD keeps each one as its own order row, and
+only sales are counted.
 
 ## Abilities on EDD's list
 
@@ -201,8 +195,6 @@ Abilities::register( 'my_plugin', [
 			'input'    => [ 'name' => [ 'type' => 'string' ], 'order' => [ 'type' => 'integer' ] ],
 			'required' => [ 'name' ],
 			'execute'  => [ Things::class, 'create' ],
-			// The order it changed: EDD notes on it who changed it.
-			'note'     => static fn ( array $input, array $answer ): ?array => [ $input['order'], 'order' ],
 		],
 	],
 ] );
@@ -210,12 +202,11 @@ Abilities::register( 'my_plugin', [
 
 The definitions are the ones sugarcommerce/rules and sugarcommerce/rest take
 (`label`, `description`, `kind`, `input`, `required`, `output`, `execute`,
-`capability`, `annotations`, `meta`), plus `class` and `note`. EDD checks the
+`capability`, `meta`), plus `class`. EDD checks the
 input against the schema, refusing properties it does not name, before
 `execute` runs. `meta` is added to EDD's, so sugarcommerce/cli's `meta.cli`
 still reaches the command line. A write whose class is a `ReadAbility` is left
 off the list, so nothing that changes the store slips past the switch.
-`Abilities::names( 'my_plugin' )` lists the full names.
 
 ## A log of refused checkouts
 
@@ -223,14 +214,16 @@ A plugin that refuses checkouts (by country, IP address or anything else)
 writes each refusal to EDD's `edd_logs` under its own log type: the reason,
 what was refused (the title, so the list's search finds it), the email (the
 content), the rule that matched, the cart's total and products. There is no
-new table. `Refusals\Refusals::register()` also lists them under Downloads on
-sugarcommerce/list-tables, filtered by reason and period, with the plugin's own
-row actions asked first in a dialog. It clears out entries older than the
-plugin's setting from a daily WP-Cron job in bounded batches, answers
-WordPress's personal data export and erasure for an address, and names the
-type in EDD 3.7's log registry. Require `sugarcommerce/list-tables`,
-`sugarcommerce/custom-tables` and `sugarcommerce/privacy` alongside this library to
-use it.
+new table. `Refusals\Refusals::register()` also adds them to EDD's own
+Downloads > Tools > Logs as a view of their own, on EDD's log table with its
+dates, a reason filter, and the plugin's row actions asked first in a dialog;
+only a shop manager (`manage_shop_settings`) sees it. It clears out entries
+older than the plugin's setting from a daily WP-Cron job in bounded batches,
+because EDD's own log pruning is off until the store turns it on, and answers
+WordPress's personal data export and erasure for an address, which EDD's
+privacy tools do not cover for other log types. Require
+`sugarcommerce/list-tables`, `sugarcommerce/custom-tables` and
+`sugarcommerce/privacy` alongside this library to use it.
 
 ```php
 use SugarCommerce\EDD\Refusals\Refusals;
@@ -243,7 +236,7 @@ add_action( 'init', function () {
 		'reasons' => [ 'blocked' => __( 'Blocked country', 'my-plugin' ) ],
 		'days'    => fn(): int => (int) edd_get_option( 'my_refusal_log_days', 90 ),
 		'subject' => [ 'label' => __( 'Country', 'my-plugin' ), 'name' => fn( $entry ) => edd_get_country_name( $entry->subject ) ],
-		'screen'  => [ 'page_title' => __( 'Checkouts Refused by Country', 'my-plugin' ), 'row_actions' => [ /* tables row actions */ ] ],
+		'view'    => [ 'label' => __( 'Refused by Country', 'my-plugin' ), 'empty' => __( 'Nothing refused yet.', 'my-plugin' ), 'actions' => [ /* row actions */ ] ],
 	] );
 } );
 
@@ -253,8 +246,7 @@ Refusals::get( 'my_country_rules' )?->record( 'blocked', $country, [ 'rule' => $
 
 Hooks start with the id: `{id}_record_refusal`, `{id}_refusal_recorded` and
 `{id}_refusal_log_days`. The daily job is `{id}_prune_refusals`; clear it on
-deactivation. One page of the list is four queries, however many rows it
-shows. Its tests run in their own process: `phpunit -c phpunit-refusals.xml.dist`
+deactivation. Its tests run in their own process: `phpunit -c phpunit-refusals.xml.dist`
 (`composer test` runs both).
 
 ## Requirements
