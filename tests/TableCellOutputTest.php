@@ -6,14 +6,14 @@
  * wp_kses_post(): the links, badges and data attributes the EDD plugins put in
  * their cells survive (quick edit reads the data attributes), script does not.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests;
+namespace SugarCommerce\EDD\Tests;
 
-use ArrayPress\EDD\Register\Tables\Downloads;
+use SugarCommerce\EDD\Tables\Downloads;
 use PHPUnit\Framework\TestCase;
 
 /**

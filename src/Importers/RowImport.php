@@ -2,7 +2,7 @@
 /**
  * An EDD batch importer that hands each row to a callback
  *
- * @package     ArrayPress\EDD\Register\Importers
+ * @package     SugarCommerce\EDD\Importers
  * @copyright   Copyright 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @version     1.0.0
@@ -11,9 +11,9 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Importers;
+namespace SugarCommerce\EDD\Importers;
 
-use ArrayPress\EDD\Register\Importers;
+use SugarCommerce\EDD\Importers;
 use EDD_Batch_Import;
 
 /**
@@ -101,7 +101,7 @@ class RowImport extends EDD_Batch_Import {
 	 */
 	public function process_step() {
 		if ( ! $this->can_import() ) {
-			wp_die( esc_html__( 'You do not have permission to import data.', 'arraypress' ), esc_html__( 'Error', 'arraypress' ), [ 'response' => 403 ] );
+			wp_die( esc_html__( 'You do not have permission to import data.', 'sugarcommerce' ), esc_html__( 'Error', 'sugarcommerce' ), [ 'response' => 403 ] );
 		}
 
 		$offset = ( max( 1, (int) $this->step ) - 1 ) * $this->per_step;
@@ -199,7 +199,7 @@ class RowImport extends EDD_Batch_Import {
 	public function message(): string {
 		$message = sprintf(
 			/* translators: 1: URL of the list, 2: what was imported */
-			__( 'Import complete! <a href="%1$s">View imported %2$s</a>.', 'arraypress' ),
+			__( 'Import complete! <a href="%1$s">View imported %2$s</a>.', 'sugarcommerce' ),
 			esc_url( $this->get_list_table_url() ),
 			esc_html( $this->get_import_type_label() )
 		);
@@ -215,16 +215,16 @@ class RowImport extends EDD_Batch_Import {
 			$items .= '<li>' . esc_html(
 				'' !== $row['name']
 					/* translators: 1: line in the file, 2: the row's name, 3: why it was skipped */
-					? sprintf( __( 'Line %1$d (%2$s): %3$s', 'arraypress' ), $row['line'], $row['name'], $row['reason'] )
+					? sprintf( __( 'Line %1$d (%2$s): %3$s', 'sugarcommerce' ), $row['line'], $row['name'], $row['reason'] )
 					/* translators: 1: line in the file, 2: why it was skipped */
-					: sprintf( __( 'Line %1$d: %2$s', 'arraypress' ), $row['line'], $row['reason'] )
+					: sprintf( __( 'Line %1$d: %2$s', 'sugarcommerce' ), $row['line'], $row['reason'] )
 			) . '</li>';
 		}
 
 		return $message . '</p><p>' . esc_html(
 			sprintf(
 				/* translators: %d: how many rows were not imported */
-				_n( '%d row was not imported:', '%d rows were not imported:', count( $skipped ), 'arraypress' ),
+				_n( '%d row was not imported:', '%d rows were not imported:', count( $skipped ), 'sugarcommerce' ),
 				count( $skipped )
 			)
 		) . '</p><ul class="ul-disc">' . $items . '</ul><p>';
@@ -279,6 +279,6 @@ class RowImport extends EDD_Batch_Import {
 	 * @return string
 	 */
 	private function skipped_key(): string {
-		return 'edd_registrars_import_skipped_' . md5( static::class . '|' . (string) $this->file . '|' . get_current_user_id() );
+		return 'sugarcommerce_edd_import_skipped_' . md5( static::class . '|' . (string) $this->file . '|' . get_current_user_id() );
 	}
 }

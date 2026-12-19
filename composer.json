@@ -1,9 +1,9 @@
 {
-  "name": "arraypress/edd-registrars",
-  "description": "Registration helpers for Easy Digital Downloads: admin columns, download fields, store settings sections, email tags, exporters, export columns, customer stats, log views, recount tools, abilities on EDD's own list and a log of refused checkouts.",
+  "name": "sugarcommerce/edd",
+  "description": "Easy Digital Downloads helpers for plugins: admin columns, download fields, settings sections, email tags, exporters, importers, customer stats, log views, recount tools, conditions and abilities.",
+  "homepage": "https://github.com/SugarCommerce/edd",
   "type": "library",
   "license": "GPL-2.0-or-later",
-  "homepage": "https://github.com/arraypress/edd-registrars/",
   "authors": [
     {
       "name": "David Sherlock",
@@ -14,71 +14,37 @@
     "php": ">=8.3",
     "sugarcommerce/columns": "dev-main"
   },
-  "repositories": [
-    {
-      "type": "path",
-      "url": "../sugarcommerce/*",
-      "options": {
-        "symlink": false
-      }
-    }
-  ],
-  "suggest": {
-    "sugarcommerce/conditions": "For the EDD conditions in ArrayPress\\EDD\\Register\\Conditions (cart, checkout, customer, order, product, store, commission, recipient) and the EDD velocity counts.",
-    "sugarcommerce/list-tables": "With sugarcommerce/custom-tables and sugarcommerce/privacy, for the refused-checkout log in ArrayPress\\EDD\\Register\\Refusals (its list, clear-out and personal data export)."
-  },
-  "autoload": {
-    "psr-4": {
-      "ArrayPress\\EDD\\Register\\": "src/"
-    },
-    "files": [
-      "src/ColumnFunctions.php",
-      "src/CustomerStatFunctions.php",
-      "src/EmailTagFunctions.php",
-      "src/ExportColumnFunctions.php",
-      "src/ExporterFunctions.php",
-      "src/FieldFunctions.php",
-      "src/LogViewFunctions.php",
-      "src/RecountFunctions.php",
-      "src/SettingsFunctions.php"
-    ]
-  },
-  "config": {
-    "optimize-autoloader": true,
-    "sort-packages": true,
-    "allow-plugins": {
-      "dealerdirect/phpcodesniffer-composer-installer": false
-    }
-  },
-  "minimum-stability": "dev",
-  "prefer-stable": true,
-  "support": {
-    "issues": "https://github.com/arraypress/edd-registrars/issues",
-    "source": "https://github.com/arraypress/edd-registrars"
-  },
-  "keywords": [
-    "easy-digital-downloads",
-    "edd",
-    "wordpress",
-    "admin",
-    "columns",
-    "exporters",
-    "email-tags",
-    "abilities"
-  ],
   "require-dev": {
     "phpcompatibility/phpcompatibility-wp": "^2.1",
     "phpunit/phpunit": "^12.0",
     "squizlabs/php_codesniffer": "^3.13.5",
     "sugarcommerce/conditions": "dev-main",
     "sugarcommerce/custom-tables": "dev-main",
-    "sugarcommerce/privacy": "dev-main",
     "sugarcommerce/list-tables": "dev-main",
+    "sugarcommerce/privacy": "dev-main",
     "wp-coding-standards/wpcs": "^3.4"
+  },
+  "suggest": {
+    "sugarcommerce/conditions": "For the EDD conditions in SugarCommerce\\EDD\\Conditions (cart, checkout, customer, order, product, store, commission, recipient) and the EDD velocity counts.",
+    "sugarcommerce/list-tables": "With sugarcommerce/custom-tables and sugarcommerce/privacy, for the refused-checkout log in SugarCommerce\\EDD\\Refusals (its list, clear-out and personal data export)."
+  },
+  "repositories": [
+    {
+      "type": "path",
+      "url": "../*",
+      "options": {
+        "symlink": false
+      }
+    }
+  ],
+  "autoload": {
+    "psr-4": {
+      "SugarCommerce\\EDD\\": "src/"
+    }
   },
   "autoload-dev": {
     "psr-4": {
-      "ArrayPress\\EDD\\Register\\Tests\\": "tests/"
+      "SugarCommerce\\EDD\\Tests\\": "tests/"
     },
     "exclude-from-classmap": [
       "/tests/bootstrap.php"
@@ -92,5 +58,28 @@
     "lint": "phpcs",
     "format": "phpcbf --standard=phpcs-format.xml.dist",
     "format:check": "phpcs --standard=phpcs-format.xml.dist"
-  }
+  },
+  "config": {
+    "optimize-autoloader": true,
+    "sort-packages": true,
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true
+    }
+  },
+  "minimum-stability": "dev",
+  "prefer-stable": true,
+  "support": {
+    "issues": "https://github.com/SugarCommerce/edd/issues",
+    "source": "https://github.com/SugarCommerce/edd"
+  },
+  "keywords": [
+    "wordpress",
+    "easy-digital-downloads",
+    "edd",
+    "admin",
+    "columns",
+    "exporters",
+    "email-tags",
+    "abilities"
+  ]
 }

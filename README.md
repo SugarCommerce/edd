@@ -1,4 +1,4 @@
-# EDD Registrars
+# EDD
 
 Adds columns, fields, email tags, exporters and tools to Easy Digital Downloads
 without writing the hook plumbing each one normally needs.
@@ -10,8 +10,6 @@ download, a tag in an email, a CSV export, a recount tool — is reached through
 a different hook, with a different callback signature and a different set of
 things you have to remember. This registers all of them the same way: describe
 what you want as an array, and the wiring is done.
-
-It replaces eight separate packages that each did one of these.
 
 ## Features
 
@@ -44,7 +42,7 @@ It replaces eight separate packages that each did one of these.
 ## Installation
 
 ```bash
-composer require arraypress/edd-registrars
+composer require sugarcommerce/edd
 ```
 
 ## Quick start
@@ -53,20 +51,27 @@ A column showing what each order was worth in the customer's own currency,
 sortable, on the orders table:
 
 ```php
-edd_register_order_columns( [
-	'local_total' => [
-		'label'            => __( 'Local total', 'my-plugin' ),
-		'sortable'         => true,
-		'position'         => 'after:amount',
-		'display_callback' => function ( $order ) {
-			return edd_currency_filter(
-				edd_format_amount( $order->total ),
-				$order->currency
-			);
-		},
-	],
-] );
+use SugarCommerce\EDD\Tables\Orders;
+
+add_action( 'admin_init', function () {
+	new Orders( [
+		'local_total' => [
+			'label'            => __( 'Local total', 'my-plugin' ),
+			'sortable'         => true,
+			'position'         => 'after:amount',
+			'display_callback' => function ( $order ) {
+				return edd_currency_filter(
+					edd_format_amount( $order->total ),
+					$order->currency
+				);
+			},
+		],
+	] );
+} );
 ```
+
+The other tables have their own class beside it: `Downloads`, `Customers`,
+`Discounts`, `Licenses`, `Commissions` and `Subscriptions`.
 
 ## An email added to Downloads > Emails
 
@@ -76,7 +81,7 @@ then, EDD's own install answers false and the email is dropped without a
 word. Name your emails once, where you register them:
 
 ```php
-use ArrayPress\EDD\Register\Emails;
+use SugarCommerce\EDD\Emails;
 
 Emails::install_before_sending( 'my_plugin_receipt', 'my_plugin_alert' );
 ```
@@ -92,7 +97,7 @@ Register it on `plugins_loaded` or `init`: EDD reads its settings once, on
 `admin_init`.
 
 ```php
-use ArrayPress\EDD\Register\Settings;
+use SugarCommerce\EDD\Settings;
 
 add_action( 'init', function () {
 	Settings::register( 'emails', 'contact_form', __( 'Contact Form', 'my-plugin' ), [
@@ -117,7 +122,6 @@ On save, a number is cast and kept between `min` and `max`, a checkbox is
 (an unknown choice becomes `std`). Text and textareas are left to EDD's own
 type sanitizing. A field's `sanitize` callable replaces the default for that
 field; `'sanitize'` in the fifth argument runs on the whole section last.
-`edd_register_custom_settings_section()` takes the same arguments.
 
 A section already on the tab keeps its name: register into EDD's own
 `main` on the emails tab, for example, and your fields join it under
@@ -132,12 +136,11 @@ against `Settings::keys()`.
 ## EDD conditions
 
 sugarcommerce/conditions is the rules engine; it knows nothing about EDD.
-The 195 EDD conditions wp-conditions carried live here, with the same ids,
-labels and answers, so rules saved against them keep working. Require
-`sugarcommerce/conditions` alongside this library to use them.
+Its EDD conditions live here: require `sugarcommerce/conditions` alongside
+this library to use them.
 
 ```php
-use ArrayPress\EDD\Register\Conditions;
+use SugarCommerce\EDD\Conditions;
 use SugarCommerce\Conditions\Conditions as Rules;
 
 add_action( 'init', function () {
@@ -162,18 +165,6 @@ answered. Blocked attempts and card fingerprints are not EDD's to count.
 The same-product counts read `product_ids` from the rule's arguments;
 `Conditions\Velocity::cart_product_ids()` gives the live cart's.
 
-| wp-conditions | Here |
-|---|---|
-| `ArrayPress\Conditions\Conditions\EDD\{Cart, …, Recipient}` | `ArrayPress\EDD\Register\Conditions\{Cart, …, Recipient}` |
-| `ArrayPress\Conditions\Conditions\EDD\Conditions` | `ArrayPress\EDD\Register\Conditions\Conditions` (+ `register()`) |
-| `ArrayPress\Conditions\Integrations\EDD\*`, `Helpers\{Address, CartClock}` | `ArrayPress\EDD\Register\Conditions\Data\*` (CartClock is EDD-only now) |
-| the EDD order counts in `Helpers\Velocity` | `Conditions\Velocity`, on the prefixed filters |
-| the live cart read for same-product counts | pass `product_ids` (`Velocity::cart_product_ids()`) |
-
-Fixed on the way: the cart's product-age conditions (average, newest, oldest,
-median) compared a UTC publish date with the site's local time, so every
-age was off by the site's UTC offset.
-
 ## Abilities on EDD's list
 
 EDD 3.7.1 registers its abilities from one list, `edd/abilities/registered`,
@@ -188,7 +179,7 @@ or `WriteAbility` (for `write` and `destroy`). The class finds its definition
 by its own name; everything else is the definition.
 
 ```php
-use ArrayPress\EDD\Register\Abilities;
+use SugarCommerce\EDD\Abilities;
 
 final class ThingList extends Abilities\ReadAbility {}
 final class ThingCreate extends Abilities\WriteAbility {}
@@ -242,7 +233,7 @@ type in EDD 3.7's log registry. Require `sugarcommerce/list-tables`,
 use it.
 
 ```php
-use ArrayPress\EDD\Register\Refusals\Refusals;
+use SugarCommerce\EDD\Refusals\Refusals;
 
 add_action( 'init', function () {
 	Refusals::register( 'my_country_rules', [
@@ -272,8 +263,7 @@ shows. Its tests run in their own process: `phpunit -c phpunit-refusals.xml.dist
 * WordPress 7.2 or later
 * Easy Digital Downloads 3.0 or later (3.7 for the refused-checkout log, 3.7.1
   for the abilities)
-* sugarcommerce/columns (the table columns' base class; it replaced
-  arraypress/wp-register-columns, and wp-array-utils is no longer needed)
+* sugarcommerce/columns (the table columns' base class)
 * sugarcommerce/conditions, for the EDD conditions only
 * sugarcommerce/list-tables, data and privacy, for the refused-checkout log only
 

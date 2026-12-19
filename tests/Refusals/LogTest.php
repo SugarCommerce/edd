@@ -2,16 +2,16 @@
 /**
  * Writing, reading, erasing and clearing out entries.
  *
- * @package ArrayPress\EDD\Register\Refusals
+ * @package SugarCommerce\EDD\Refusals
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests\Refusals;
+namespace SugarCommerce\EDD\Tests\Refusals;
 
 use InvalidArgumentException;
-use ArrayPress\EDD\Register\Refusals\Log;
-use ArrayPress\EDD\Register\Refusals\Refusals;
+use SugarCommerce\EDD\Refusals\Log;
+use SugarCommerce\EDD\Refusals\Refusals;
 
 final class LogTest extends TestCase {
 

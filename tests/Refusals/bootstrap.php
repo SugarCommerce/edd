@@ -10,7 +10,7 @@
  * plugins that use the library run it against EDD itself in their
  * integration suites.
  *
- * @package ArrayPress\EDD\Register\Refusals
+ * @package SugarCommerce\EDD\Refusals
  */
 
 declare( strict_types=1 );

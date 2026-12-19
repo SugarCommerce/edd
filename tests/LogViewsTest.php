@@ -6,14 +6,14 @@
  * missing argument disappears without a word. These tests pin which arguments
  * are actually required, and that a rejected view leaves nothing behind.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests;
+namespace SugarCommerce\EDD\Tests;
 
-use ArrayPress\EDD\Register\LogViewsManager;
+use SugarCommerce\EDD\LogViewsManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
@@ -150,7 +150,7 @@ final class LogViewsTest extends TestCase {
 		}
 
 		$table = new \stdClass();
-		\ArrayPress\EDD\Register\LogViewsManager::render( $table, 'product_notes' );
+		\SugarCommerce\EDD\LogViewsManager::render( $table, 'product_notes' );
 
 		$this->assertSame( [ [ $table, 'product_notes' ] ], \EDD\Admin\Tools\Logs::$calls );
 	}

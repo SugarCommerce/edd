@@ -7,7 +7,7 @@
          failOnNotice="true"
          beStrictAboutOutputDuringTests="true">
     <testsuites>
-        <testsuite name="EDD Register Email Tags">
+        <testsuite name="EDD">
             <directory>tests</directory>
             <!-- Their own stubs and process: phpunit-refusals.xml.dist. -->
             <exclude>tests/Refusals</exclude>

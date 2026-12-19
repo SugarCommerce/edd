@@ -2,7 +2,7 @@
 /**
  * The logs of refused checkouts this copy of the library keeps.
  *
- * @package     ArrayPress\EDD\Register\Refusals
+ * @package     SugarCommerce\EDD\Refusals
  * @copyright   Copyright (c) 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @since       1.0.0
@@ -10,7 +10,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Refusals;
+namespace SugarCommerce\EDD\Refusals;
 
 defined( 'ABSPATH' ) || exit;
 

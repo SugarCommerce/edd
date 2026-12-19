@@ -7,14 +7,14 @@
  * already there, and getting that wrong does not error -- the column simply
  * turns up somewhere else, or not at all.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests;
+namespace SugarCommerce\EDD\Tests;
 
-use ArrayPress\EDD\Register\Abstracts\Columns;
+use SugarCommerce\EDD\Abstracts\Columns;
 use Exception;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;

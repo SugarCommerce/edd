@@ -7,12 +7,12 @@
  * a library reaching for ->context directly does not get a warning, it gets an
  * Error.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests\Doubles;
+namespace SugarCommerce\EDD\Tests\Doubles;
 
 /**
  * Class FakeEmail

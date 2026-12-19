@@ -2,14 +2,14 @@
 /**
  * Titles in EDD's header bar.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests;
+namespace SugarCommerce\EDD\Tests;
 
-use ArrayPress\EDD\Register\PageTitles;
+use SugarCommerce\EDD\PageTitles;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -22,7 +22,7 @@ final class PageTitlesTest extends TestCase {
 	 */
 	protected function setUp(): void {
 		parent::setUp();
-		edd_registrars_reset();
+		sugarcommerce_edd_reset();
 		PageTitles::reset();
 	}
 
@@ -35,7 +35,7 @@ final class PageTitlesTest extends TestCase {
 			]
 		);
 
-		$hooked = edd_registrars_hooked( 'edd_settings_page_title' );
+		$hooked = sugarcommerce_edd_hooked( 'edd_settings_page_title' );
 
 		$this->assertCount( 1, $hooked, 'One filter, however many registrations.' );
 		$this->assertSame( 2, $hooked[0]['args'] );

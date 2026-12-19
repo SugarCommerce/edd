@@ -2,14 +2,14 @@
 /**
  * CustomerStats tests.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests;
+namespace SugarCommerce\EDD\Tests;
 
-use ArrayPress\EDD\Register\CustomerStats;
+use SugarCommerce\EDD\CustomerStats;
 use EDD_Customer;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -25,7 +25,7 @@ final class CustomerStatsTest extends TestCase {
 	 */
 	protected function setUp(): void {
 		parent::setUp();
-		edd_registrars_reset();
+		sugarcommerce_edd_reset();
 	}
 
 	/**
@@ -147,7 +147,7 @@ final class CustomerStatsTest extends TestCase {
 		$stats = new CustomerStats();
 		$stats->init();
 
-		$hooked = edd_registrars_hooked( 'edd_customer_stats_list' );
+		$hooked = sugarcommerce_edd_hooked( 'edd_customer_stats_list' );
 
 		$this->assertCount( 1, $hooked );
 		$this->assertSame( [ $stats, 'render' ], $hooked[0]['callback'] );
@@ -186,7 +186,7 @@ final class CustomerStatsTest extends TestCase {
 	 */
 	public function test_singular_and_plural_labels(): void {
 		foreach ( [ 0 => 'Purchases', 1 => 'Purchase', 2 => 'Purchases' ] as $count => $expected ) {
-			edd_registrars_reset();
+			sugarcommerce_edd_reset();
 			$stats = new CustomerStats();
 			$stats->register( 'p', $this->stat( [ 'callback' => static fn() => $count ] ) );
 
@@ -301,7 +301,7 @@ final class CustomerStatsTest extends TestCase {
 
 		$this->assertStringContainsString( 'Refunds', $html );
 		$this->assertNotEmpty( array_filter(
-			$GLOBALS['edd_registrars']['log'],
+			$GLOBALS['sugarcommerce_edd']['log'],
 			static fn( $line ) => str_contains( $line, 'callback exploded' )
 		) );
 	}
@@ -338,7 +338,7 @@ final class CustomerStatsTest extends TestCase {
 		$stats->register( 'p', $this->stat() );
 
 		$this->assertNotEmpty( array_filter(
-			$GLOBALS['edd_registrars']['log'],
+			$GLOBALS['sugarcommerce_edd']['log'],
 			static fn( $line ) => str_contains( $line, 'singular: Purchase' )
 		) );
 	}

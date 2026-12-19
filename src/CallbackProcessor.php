@@ -2,7 +2,7 @@
 /**
  * Generic Callback Batch Processor for EDD Recount Tools
  *
- * @package     ArrayPress\EDD\Register
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright 2024, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @version     1.0.0
@@ -11,7 +11,7 @@
 
 declare( strict_types=1 );
 
-use ArrayPress\EDD\Register\RecountTools;
+use SugarCommerce\EDD\RecountTools;
 
 if ( ! class_exists( 'EDD_Batch_Export' ) ) {
 	return;
@@ -118,8 +118,8 @@ class EDD_Batch_Callback_Processor extends EDD_Batch_Export {
 		// so a step run any other way is held to the same capability.
 		if ( ! $this->can_export() ) {
 			wp_die(
-				esc_html__( 'You do not have permission to export data.', 'arraypress' ),
-				esc_html__( 'Error', 'arraypress' ),
+				esc_html__( 'You do not have permission to export data.', 'sugarcommerce' ),
+				esc_html__( 'Error', 'sugarcommerce' ),
 				[ 'response' => 403 ]
 			);
 		}

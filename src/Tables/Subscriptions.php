@@ -5,7 +5,7 @@
  * Handles custom column registration for Easy Digital Downloads Recurring.
  * Integrates with EDD Recurring table filters and provides subscription-specific functionality.
  *
- * @package     ArrayPress\EDD\Register
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright (c) 2024, ArrayPress Limited
  * @license     GPL2+
  * @version     1.0.0
@@ -14,16 +14,16 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tables;
+namespace SugarCommerce\EDD\Tables;
 
-use ArrayPress\EDD\Register\Abstracts\Columns;
+use SugarCommerce\EDD\Abstracts\Columns;
 
 /**
  * Class Subscriptions
  *
  * Manages custom columns for EDD subscriptions in the WordPress admin.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 class Subscriptions extends Columns {
 

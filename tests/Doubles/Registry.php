@@ -6,14 +6,14 @@
  * right shape for the library and an awkward one for a test. This exposes
  * render_field() and nothing else.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests\Doubles;
+namespace SugarCommerce\EDD\Tests\Doubles;
 
-use ArrayPress\EDD\Register\Abstracts\BaseFieldRegistry;
+use SugarCommerce\EDD\Abstracts\BaseFieldRegistry;
 
 /**
  * Class Registry

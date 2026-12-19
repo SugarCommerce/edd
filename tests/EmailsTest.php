@@ -6,14 +6,14 @@
  * lookup, so on a store that never opened Downloads > Emails the first send
  * of a plugin email found no row and went nowhere.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests;
+namespace SugarCommerce\EDD\Tests;
 
-use ArrayPress\EDD\Register\Emails;
+use SugarCommerce\EDD\Emails;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -26,11 +26,11 @@ final class EmailsTest extends TestCase {
 	 */
 	protected function setUp(): void {
 		parent::setUp();
-		edd_registrars_reset();
+		sugarcommerce_edd_reset();
 
-		$GLOBALS['edd_registrars_emails']          = [];
-		$GLOBALS['edd_registrars_email_templates'] = [];
-		$GLOBALS['edd_registrars_current_filter']  = '';
+		$GLOBALS['sugarcommerce_edd_emails']          = [];
+		$GLOBALS['sugarcommerce_edd_email_templates'] = [];
+		$GLOBALS['sugarcommerce_edd_current_filter']  = '';
 	}
 
 	/**
@@ -81,13 +81,13 @@ final class EmailsTest extends TestCase {
 			 */
 			public function install(): int {
 				++$this->installs;
-				$GLOBALS['edd_registrars_emails'][ $this->email_id ] = $this->row;
+				$GLOBALS['sugarcommerce_edd_emails'][ $this->email_id ] = $this->row;
 
 				return 1;
 			}
 		};
 
-		$GLOBALS['edd_registrars_email_templates'][ $email_id ] = $template;
+		$GLOBALS['sugarcommerce_edd_email_templates'][ $email_id ] = $template;
 
 		return $template;
 	}
@@ -119,7 +119,7 @@ final class EmailsTest extends TestCase {
 		Emails::install_before_sending( 'one', '', 'two' );
 
 		foreach ( [ 'one', 'two' ] as $email_id ) {
-			$hooked = edd_registrars_hooked( 'edd_should_send_email_' . $email_id );
+			$hooked = sugarcommerce_edd_hooked( 'edd_should_send_email_' . $email_id );
 
 			$this->assertCount( 1, $hooked );
 			$this->assertSame( [ Emails::class, 'should_send' ], $hooked[0]['callback'] );
@@ -127,7 +127,7 @@ final class EmailsTest extends TestCase {
 			$this->assertSame( 2, $hooked[0]['args'] );
 		}
 
-		$this->assertSame( [], edd_registrars_hooked( 'edd_should_send_email_' ) );
+		$this->assertSame( [], sugarcommerce_edd_hooked( 'edd_should_send_email_' ) );
 	}
 
 	public function test_a_missing_row_is_installed_and_the_email_sends(): void {
@@ -139,7 +139,7 @@ final class EmailsTest extends TestCase {
 	}
 
 	public function test_an_email_switched_off_stays_off(): void {
-		$GLOBALS['edd_registrars_emails']['note'] = $this->row( false );
+		$GLOBALS['sugarcommerce_edd_emails']['note'] = $this->row( false );
 		$template                                 = $this->template( 'note' );
 
 		$this->assertFalse( Emails::should_send( false, $this->type( 'note' ) ) );
@@ -166,7 +166,7 @@ final class EmailsTest extends TestCase {
 	public function test_the_id_comes_from_the_filter_when_no_type_is_passed(): void {
 		$template = $this->template( 'note' );
 
-		$GLOBALS['edd_registrars_current_filter'] = 'edd_should_send_email_note';
+		$GLOBALS['sugarcommerce_edd_current_filter'] = 'edd_should_send_email_note';
 
 		$this->assertTrue( Emails::should_send( false ) );
 		$this->assertSame( 1, $template->installs );

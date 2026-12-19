@@ -4,7 +4,7 @@
  *
  * Provides recipient-related utilities for EDD conditions.
  *
- * @package     ArrayPress\EDD\Register\Conditions\Data
+ * @package     SugarCommerce\EDD\Conditions\Data
  * @copyright   Copyright (c) 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @since       1.0.0
@@ -13,7 +13,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Conditions\Data;
+namespace SugarCommerce\EDD\Conditions\Data;
 
 use SugarCommerce\Conditions\Helpers\DateTime;
 use SugarCommerce\Conditions\Helpers\Parse;

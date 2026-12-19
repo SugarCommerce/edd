@@ -2,7 +2,7 @@
 /**
  * A write ability made from a definition
  *
- * @package     ArrayPress\EDD\Register
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @version     1.0.0
@@ -11,13 +11,13 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Abilities;
+namespace SugarCommerce\EDD\Abilities;
 
 /**
  * Class WriteAbility
  *
  * EDD's write ability, answering from a definition registered with
- * ArrayPress\EDD\Register\Abilities. A plugin extends it once per ability
+ * SugarCommerce\EDD\Abilities. A plugin extends it once per ability
  * that changes something (kind `write` or `destroy`), with nothing in the
  * class:
  *

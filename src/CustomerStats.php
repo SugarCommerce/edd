@@ -2,7 +2,7 @@
 /**
  * Customer Stats Registry for Easy Digital Downloads
  *
- * @package     ArrayPress\EDD\Register
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright 2025, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @version     1.0.0
@@ -11,7 +11,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register;
+namespace SugarCommerce\EDD;
 
 use EDD_Customer;
 use Error;
@@ -39,14 +39,14 @@ class CustomerStats {
 		if ( empty( $key ) ) {
 			return new WP_Error(
 				'invalid_key',
-				__( 'Stats key cannot be empty.', 'arraypress' )
+				__( 'Stats key cannot be empty.', 'sugarcommerce' )
 			);
 		}
 
 		if ( ! isset( $args['callback'] ) || ! is_callable( $args['callback'] ) ) {
 			return new WP_Error(
 				'invalid_callback',
-				__( 'Stats callback must be callable.', 'arraypress' )
+				__( 'Stats callback must be callable.', 'sugarcommerce' )
 			);
 		}
 
@@ -54,7 +54,7 @@ class CustomerStats {
 			return new WP_Error(
 				'missing_singular',
 				/* translators: %s: the stats item key. */
-				sprintf( __( 'Stats item "%s" must have a singular label.', 'arraypress' ), $key )
+				sprintf( __( 'Stats item "%s" must have a singular label.', 'sugarcommerce' ), $key )
 			);
 		}
 
@@ -62,7 +62,7 @@ class CustomerStats {
 			return new WP_Error(
 				'missing_plural',
 				/* translators: %s: the stats item key. */
-				sprintf( __( 'Stats item "%s" must have a plural label.', 'arraypress' ), $key )
+				sprintf( __( 'Stats item "%s" must have a plural label.', 'sugarcommerce' ), $key )
 			);
 		}
 
@@ -102,7 +102,7 @@ class CustomerStats {
 		if ( empty( $stats ) ) {
 			return new WP_Error(
 				'empty_stats',
-				__( 'Stats array cannot be empty.', 'arraypress' )
+				__( 'Stats array cannot be empty.', 'sugarcommerce' )
 			);
 		}
 

@@ -2,7 +2,7 @@
 /**
  * The list of a log's refused checkouts.
  *
- * @package     ArrayPress\EDD\Register\Refusals
+ * @package     SugarCommerce\EDD\Refusals
  * @copyright   Copyright (c) 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @since       1.0.0
@@ -10,7 +10,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Refusals;
+namespace SugarCommerce\EDD\Refusals;
 
 use SugarCommerce\ListTables\Tables;
 
@@ -133,11 +133,11 @@ final class Screen {
 			'position'       => $screen['position'] ?? null,
 			'capability'     => (string) ( $screen['capability'] ?? 'view_shop_reports' ),
 			'labels'         => [
-				'singular'  => __( 'refused checkout', 'arraypress' ),
-				'plural'    => __( 'refused checkouts', 'arraypress' ),
+				'singular'  => __( 'refused checkout', 'sugarcommerce' ),
+				'plural'    => __( 'refused checkouts', 'sugarcommerce' ),
 				'title'     => (string) ( $screen['page_title'] ?? $log->label() ),
-				'search'    => __( 'Search', 'arraypress' ),
-				'not_found' => __( 'Nothing matches. Try another reason or period.', 'arraypress' ),
+				'search'    => __( 'Search', 'sugarcommerce' ),
+				'not_found' => __( 'Nothing matches. Try another reason or period.', 'sugarcommerce' ),
 			],
 			'callbacks'      => $this->callbacks(),
 			'searchable'     => true,
@@ -154,8 +154,8 @@ final class Screen {
 			'bulk_actions'   => [],
 			'empty_state'    => [
 				'icon'        => 'heroicons-outline:shield-check',
-				'heading'     => (string) ( $screen['empty_heading'] ?? __( 'No refused checkouts', 'arraypress' ) ),
-				'description' => (string) ( $screen['empty_description'] ?? __( 'Checkouts your restrictions refuse appear here, newest first.', 'arraypress' ) ),
+				'heading'     => (string) ( $screen['empty_heading'] ?? __( 'No refused checkouts', 'sugarcommerce' ) ),
+				'description' => (string) ( $screen['empty_description'] ?? __( 'Checkouts your restrictions refuse appear here, newest first.', 'sugarcommerce' ) ),
 			],
 			'columns'        => $this->columns(),
 		];
@@ -174,32 +174,32 @@ final class Screen {
 
 		return [
 			'subject'      => [
-				'label'    => (string) ( $subject['label'] ?? __( 'Refused', 'arraypress' ) ),
+				'label'    => (string) ( $subject['label'] ?? __( 'Refused', 'sugarcommerce' ) ),
 				'callback' => static fn( $entry ): string => $entry instanceof Entry
 					? ( is_callable( $cell ) ? (string) $cell( $entry ) : '<strong>' . esc_html( $entry->subject ) . '</strong>' )
 					: '',
 				'width'    => '22%',
 			],
 			'reason'       => [
-				'label'    => __( 'Reason', 'arraypress' ),
+				'label'    => __( 'Reason', 'sugarcommerce' ),
 				'callback' => static fn( $entry ): string => $entry instanceof Entry ? Cells::reason( $log, $entry ) : '',
 			],
 			'email'        => [
-				'label'    => __( 'Email', 'arraypress' ),
+				'label'    => __( 'Email', 'sugarcommerce' ),
 				'callback' => static fn( $entry ): string => $entry instanceof Entry ? Cells::email( $entry ) : '',
 			],
 			'total'        => [
-				'label'    => __( 'Cart total', 'arraypress' ),
+				'label'    => __( 'Cart total', 'sugarcommerce' ),
 				'callback' => static fn( $entry ): string => $entry instanceof Entry ? esc_html( Cart::total( $entry ) ) : '',
 				'width'    => '9%',
 			],
 			'products'     => [
-				'label'      => __( 'Products', 'arraypress' ),
+				'label'      => __( 'Products', 'sugarcommerce' ),
 				'callback'   => static fn( $entry ): string => $entry instanceof Entry ? Cells::products( $entry ) : '',
 				'hide_below' => 1280,
 			],
 			'date_created' => [
-				'label' => __( 'Date', 'arraypress' ),
+				'label' => __( 'Date', 'sugarcommerce' ),
 				'width' => '13%',
 			],
 		];
@@ -214,11 +214,11 @@ final class Screen {
 	private function filters(): array {
 		return [
 			'reason' => [
-				'label'   => __( 'All reasons', 'arraypress' ),
+				'label'   => __( 'All reasons', 'sugarcommerce' ),
 				'options' => $this->log->reasons(),
 			],
 			'period' => [
-				'label'   => __( 'All dates', 'arraypress' ),
+				'label'   => __( 'All dates', 'sugarcommerce' ),
 				'options' => self::periods(),
 			],
 		];
@@ -232,10 +232,10 @@ final class Screen {
 	 */
 	public static function periods(): array {
 		return [
-			'1'  => __( 'Last 24 hours', 'arraypress' ),
-			'7'  => __( 'Last 7 days', 'arraypress' ),
-			'30' => __( 'Last 30 days', 'arraypress' ),
-			'90' => __( 'Last 90 days', 'arraypress' ),
+			'1'  => __( 'Last 24 hours', 'sugarcommerce' ),
+			'7'  => __( 'Last 7 days', 'sugarcommerce' ),
+			'30' => __( 'Last 30 days', 'sugarcommerce' ),
+			'90' => __( 'Last 90 days', 'sugarcommerce' ),
 		];
 	}
 

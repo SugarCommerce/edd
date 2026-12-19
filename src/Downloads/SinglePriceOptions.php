@@ -2,15 +2,15 @@
 /**
  * Single Price Options Field Registry for Easy Digital Downloads
  *
- * @package ArrayPress/EDD-Utils
+ * @package SugarCommerce\EDD
  * @since   2.0.0
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Downloads;
+namespace SugarCommerce\EDD\Downloads;
 
-use ArrayPress\EDD\Register\Abstracts\BaseFieldRegistry;
+use SugarCommerce\EDD\Abstracts\BaseFieldRegistry;
 
 /**
  * Single Price Options Field Registry

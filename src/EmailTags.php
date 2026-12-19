@@ -4,7 +4,7 @@
  *
  * Factory for creating and registering email tags
  *
- * @package     ArrayPress/EDD/Register/EmailTags
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright (c) 2024, ArrayPress Limited
  * @license     GPL2+
  * @version     1.0.0
@@ -13,7 +13,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register;
+namespace SugarCommerce\EDD;
 
 class EmailTags {
 

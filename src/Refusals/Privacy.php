@@ -2,7 +2,7 @@
 /**
  * A log's entries in WordPress's personal data export and erasure.
  *
- * @package     ArrayPress\EDD\Register\Refusals
+ * @package     SugarCommerce\EDD\Refusals
  * @copyright   Copyright (c) 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @since       1.0.0
@@ -10,7 +10,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Refusals;
+namespace SugarCommerce\EDD\Refusals;
 
 use SugarCommerce\Privacy\PersonalData;
 
@@ -71,21 +71,21 @@ final class Privacy {
 
 		$fields = [
 			'date_created' => [
-				'label' => __( 'Date', 'arraypress' ),
+				'label' => __( 'Date', 'sugarcommerce' ),
 				'value' => static fn( array $row, $entry ): string => $entry instanceof Entry ? self::date( $entry ) : '',
 			],
 			'reason'       => [
-				'label' => __( 'Reason', 'arraypress' ),
+				'label' => __( 'Reason', 'sugarcommerce' ),
 				'value' => static fn( array $row, $entry ): string => $entry instanceof Entry ? $log->reason_label( $entry->reason ) : '',
 			],
 			'subject'      => [
-				'label' => (string) ( $subject['label'] ?? __( 'Refused', 'arraypress' ) ),
+				'label' => (string) ( $subject['label'] ?? __( 'Refused', 'sugarcommerce' ) ),
 				// By its name where the plugin gives one: "Germany", not "DE".
 				'value' => static fn( array $row, $entry ): string => $entry instanceof Entry
 					? ( is_callable( $name ) ? (string) $name( $entry ) : $entry->subject )
 					: '',
 			],
-			'email'        => __( 'Email', 'arraypress' ),
+			'email'        => __( 'Email', 'sugarcommerce' ),
 		];
 
 		// The plugin's own facts -- an IP address's browser -- by their labels.
@@ -97,17 +97,17 @@ final class Privacy {
 		}
 
 		$fields['total']    = [
-			'label' => __( 'Cart total', 'arraypress' ),
+			'label' => __( 'Cart total', 'sugarcommerce' ),
 			'value' => static fn( array $row, $entry ): string => $entry instanceof Entry ? Cart::total( $entry ) : '',
 		];
 		$fields['products'] = [
-			'label' => __( 'Products', 'arraypress' ),
+			'label' => __( 'Products', 'sugarcommerce' ),
 			'value' => static fn( array $row, $entry ): string => $entry instanceof Entry ? implode( ', ', Cart::names( $entry ) ) : '',
 		];
 
 		return [
 			'label'       => $log->label(),
-			'description' => __( 'Checkouts the store refused, with the details kept about each.', 'arraypress' ),
+			'description' => __( 'Checkouts the store refused, with the details kept about each.', 'sugarcommerce' ),
 			'find'        => static fn( string $email, int $page, int $per_page ): array => $log->for_email( $email, $page, $per_page ),
 			'per_page'    => Log::BATCH,
 			'fields'      => $fields,

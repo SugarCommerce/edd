@@ -2,15 +2,15 @@
 /**
  * The list's query, and what it registers.
  *
- * @package ArrayPress\EDD\Register\Refusals
+ * @package SugarCommerce\EDD\Refusals
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests\Refusals;
+namespace SugarCommerce\EDD\Tests\Refusals;
 
-use ArrayPress\EDD\Register\Refusals\Log;
-use ArrayPress\EDD\Register\Refusals\Screen;
+use SugarCommerce\EDD\Refusals\Log;
+use SugarCommerce\EDD\Refusals\Screen;
 
 final class ScreenTest extends TestCase {
 

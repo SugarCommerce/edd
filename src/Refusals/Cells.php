@@ -2,7 +2,7 @@
 /**
  * The list's cells.
  *
- * @package     ArrayPress\EDD\Register\Refusals
+ * @package     SugarCommerce\EDD\Refusals
  * @copyright   Copyright (c) 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @since       1.0.0
@@ -10,7 +10,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Refusals;
+namespace SugarCommerce\EDD\Refusals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -38,7 +38,7 @@ final class Cells {
 			$html .= sprintf(
 				'<br><span class="description">%s</span>',
 				/* translators: %s: the rule that matched -- a pattern, a country. */
-				esc_html( sprintf( __( 'Matched %s', 'arraypress' ), $entry->rule() ) )
+				esc_html( sprintf( __( 'Matched %s', 'sugarcommerce' ), $entry->rule() ) )
 			);
 		}
 
@@ -55,7 +55,7 @@ final class Cells {
 	 */
 	public static function email( Entry $entry ): string {
 		if ( '' === $entry->email ) {
-			return '<span aria-hidden="true">&mdash;</span><span class="screen-reader-text">' . esc_html__( 'No email given', 'arraypress' ) . '</span>';
+			return '<span aria-hidden="true">&mdash;</span><span class="screen-reader-text">' . esc_html__( 'No email given', 'sugarcommerce' ) . '</span>';
 		}
 
 		return sprintf( '<a href="mailto:%1$s">%2$s</a>', esc_attr( $entry->email ), esc_html( $entry->email ) );
@@ -73,7 +73,7 @@ final class Cells {
 		$names = Cart::names( $entry );
 
 		if ( [] === $names ) {
-			return '<span aria-hidden="true">&mdash;</span><span class="screen-reader-text">' . esc_html__( 'Empty cart', 'arraypress' ) . '</span>';
+			return '<span aria-hidden="true">&mdash;</span><span class="screen-reader-text">' . esc_html__( 'Empty cart', 'sugarcommerce' ) . '</span>';
 		}
 
 		return implode( '<br>', array_map( 'esc_html', $names ) );

@@ -5,7 +5,7 @@
  * Every Easy Digital Downloads condition for sugarcommerce/conditions, by
  * group, and the counts and session hooks they lean on.
  *
- * @package     ArrayPress\EDD\Register\Conditions
+ * @package     SugarCommerce\EDD\Conditions
  * @copyright   Copyright (c) 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @since       1.0.0
@@ -14,7 +14,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Conditions;
+namespace SugarCommerce\EDD\Conditions;
 
 /**
  * Class Conditions
@@ -86,14 +86,14 @@ final class Conditions {
 	 */
 	public static function get_categories(): array {
 		return [
-			'cart'       => __( 'Cart', 'arraypress' ),
-			'checkout'   => __( 'Checkout', 'arraypress' ),
-			'customer'   => __( 'Customer', 'arraypress' ),
-			'order'      => __( 'Order', 'arraypress' ),
-			'product'    => __( 'Product', 'arraypress' ),
-			'store'      => __( 'Store', 'arraypress' ),
-			'commission' => __( 'Commission', 'arraypress' ),
-			'recipient'  => __( 'Recipient', 'arraypress' ),
+			'cart'       => __( 'Cart', 'sugarcommerce' ),
+			'checkout'   => __( 'Checkout', 'sugarcommerce' ),
+			'customer'   => __( 'Customer', 'sugarcommerce' ),
+			'order'      => __( 'Order', 'sugarcommerce' ),
+			'product'    => __( 'Product', 'sugarcommerce' ),
+			'store'      => __( 'Store', 'sugarcommerce' ),
+			'commission' => __( 'Commission', 'sugarcommerce' ),
+			'recipient'  => __( 'Recipient', 'sugarcommerce' ),
 		];
 	}
 

@@ -4,7 +4,7 @@
  *
  * Provides conditions for commission recipients (vendors/affiliates).
  *
- * @package     ArrayPress\EDD\Register\Conditions
+ * @package     SugarCommerce\EDD\Conditions
  * @copyright   Copyright (c) 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @since       1.0.0
@@ -13,9 +13,9 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Conditions;
+namespace SugarCommerce\EDD\Conditions;
 
-use ArrayPress\EDD\Register\Conditions\Data\Recipient as RecipientHelper;
+use SugarCommerce\EDD\Conditions\Data\Recipient as RecipientHelper;
 use SugarCommerce\Conditions\Options\Periods;
 
 /**
@@ -34,114 +34,114 @@ class Recipient {
 		return [
 			// Earnings
 			'edd_recipient_total_earnings'  => [
-				'label'         => __( 'Total Earnings', 'arraypress' ),
-				'group'         => __( 'Recipient', 'arraypress' ),
+				'label'         => __( 'Total Earnings', 'sugarcommerce' ),
+				'group'         => __( 'Recipient', 'sugarcommerce' ),
 				'type'          => 'number',
-				'placeholder'   => __( 'e.g. 1000.00', 'arraypress' ),
+				'placeholder'   => __( 'e.g. 1000.00', 'sugarcommerce' ),
 				'min'           => 0,
 				'step'          => 0.01,
-				'description'   => __( 'Total earnings (paid + unpaid).', 'arraypress' ),
+				'description'   => __( 'Total earnings (paid + unpaid).', 'sugarcommerce' ),
 				'compare_value' => fn( $args ) => RecipientHelper::get_total_earnings( $args ),
 				'required_args' => [],
 			],
 			'edd_recipient_paid_earnings'   => [
-				'label'         => __( 'Paid Earnings', 'arraypress' ),
-				'group'         => __( 'Recipient', 'arraypress' ),
+				'label'         => __( 'Paid Earnings', 'sugarcommerce' ),
+				'group'         => __( 'Recipient', 'sugarcommerce' ),
 				'type'          => 'number',
-				'placeholder'   => __( 'e.g. 500.00', 'arraypress' ),
+				'placeholder'   => __( 'e.g. 500.00', 'sugarcommerce' ),
 				'min'           => 0,
 				'step'          => 0.01,
-				'description'   => __( 'Total paid earnings.', 'arraypress' ),
+				'description'   => __( 'Total paid earnings.', 'sugarcommerce' ),
 				'compare_value' => fn( $args ) => RecipientHelper::get_paid_earnings( $args ),
 				'required_args' => [],
 			],
 			'edd_recipient_unpaid_earnings' => [
-				'label'         => __( 'Unpaid Earnings', 'arraypress' ),
-				'group'         => __( 'Recipient', 'arraypress' ),
+				'label'         => __( 'Unpaid Earnings', 'sugarcommerce' ),
+				'group'         => __( 'Recipient', 'sugarcommerce' ),
 				'type'          => 'number',
-				'placeholder'   => __( 'e.g. 250.00', 'arraypress' ),
+				'placeholder'   => __( 'e.g. 250.00', 'sugarcommerce' ),
 				'min'           => 0,
 				'step'          => 0.01,
-				'description'   => __( 'Total unpaid earnings.', 'arraypress' ),
+				'description'   => __( 'Total unpaid earnings.', 'sugarcommerce' ),
 				'compare_value' => fn( $args ) => RecipientHelper::get_unpaid_earnings( $args ),
 				'required_args' => [],
 			],
 
 			// Commission Counts
 			'edd_recipient_total_sales'     => [
-				'label'         => __( 'Total Sales', 'arraypress' ),
-				'group'         => __( 'Recipient', 'arraypress' ),
+				'label'         => __( 'Total Sales', 'sugarcommerce' ),
+				'group'         => __( 'Recipient', 'sugarcommerce' ),
 				'type'          => 'number',
-				'placeholder'   => __( 'e.g. 50', 'arraypress' ),
+				'placeholder'   => __( 'e.g. 50', 'sugarcommerce' ),
 				'min'           => 0,
 				'step'          => 1,
-				'description'   => __( 'Total number of sales.', 'arraypress' ),
+				'description'   => __( 'Total number of sales.', 'sugarcommerce' ),
 				'compare_value' => fn( $args ) => RecipientHelper::get_total_sales( $args ),
 				'required_args' => [],
 			],
 			'edd_recipient_unpaid_count'    => [
-				'label'         => __( 'Unpaid Commission Count', 'arraypress' ),
-				'group'         => __( 'Recipient', 'arraypress' ),
+				'label'         => __( 'Unpaid Commission Count', 'sugarcommerce' ),
+				'group'         => __( 'Recipient', 'sugarcommerce' ),
 				'type'          => 'number',
-				'placeholder'   => __( 'e.g. 10', 'arraypress' ),
+				'placeholder'   => __( 'e.g. 10', 'sugarcommerce' ),
 				'min'           => 0,
 				'step'          => 1,
-				'description'   => __( 'Number of unpaid commissions.', 'arraypress' ),
+				'description'   => __( 'Number of unpaid commissions.', 'sugarcommerce' ),
 				'compare_value' => fn( $args ) => RecipientHelper::get_unpaid_count( $args ),
 				'required_args' => [],
 			],
 			'edd_recipient_paid_count'      => [
-				'label'         => __( 'Paid Commission Count', 'arraypress' ),
-				'group'         => __( 'Recipient', 'arraypress' ),
+				'label'         => __( 'Paid Commission Count', 'sugarcommerce' ),
+				'group'         => __( 'Recipient', 'sugarcommerce' ),
 				'type'          => 'number',
-				'placeholder'   => __( 'e.g. 40', 'arraypress' ),
+				'placeholder'   => __( 'e.g. 40', 'sugarcommerce' ),
 				'min'           => 0,
 				'step'          => 1,
-				'description'   => __( 'Number of paid commissions.', 'arraypress' ),
+				'description'   => __( 'Number of paid commissions.', 'sugarcommerce' ),
 				'compare_value' => fn( $args ) => RecipientHelper::get_paid_count( $args ),
 				'required_args' => [],
 			],
 			'edd_recipient_revoked_count'   => [
-				'label'         => __( 'Revoked Commission Count', 'arraypress' ),
-				'group'         => __( 'Recipient', 'arraypress' ),
+				'label'         => __( 'Revoked Commission Count', 'sugarcommerce' ),
+				'group'         => __( 'Recipient', 'sugarcommerce' ),
 				'type'          => 'number',
-				'placeholder'   => __( 'e.g. 2', 'arraypress' ),
+				'placeholder'   => __( 'e.g. 2', 'sugarcommerce' ),
 				'min'           => 0,
 				'step'          => 1,
-				'description'   => __( 'Number of revoked commissions.', 'arraypress' ),
+				'description'   => __( 'Number of revoked commissions.', 'sugarcommerce' ),
 				'compare_value' => fn( $args ) => RecipientHelper::get_revoked_count( $args ),
 				'required_args' => [],
 			],
 
 			// Profile
 			'edd_recipient_account_age'     => [
-				'label'         => __( 'Account Age', 'arraypress' ),
-				'group'         => __( 'Recipient', 'arraypress' ),
+				'label'         => __( 'Account Age', 'sugarcommerce' ),
+				'group'         => __( 'Recipient', 'sugarcommerce' ),
 				'type'          => 'number_unit',
-				'placeholder'   => __( 'e.g. 30', 'arraypress' ),
+				'placeholder'   => __( 'e.g. 30', 'sugarcommerce' ),
 				'min'           => 0,
 				'units'         => Periods::get_age_units(),
-				'description'   => __( 'How long the user has been registered.', 'arraypress' ),
+				'description'   => __( 'How long the user has been registered.', 'sugarcommerce' ),
 				'compare_value' => fn( $args ) => RecipientHelper::get_account_age( $args ),
 				'required_args' => [],
 			],
 			'edd_recipient_is_vendor'       => [
-				'label'         => __( 'Vendor', 'arraypress' ),
-				'group'         => __( 'Recipient', 'arraypress' ),
+				'label'         => __( 'Vendor', 'sugarcommerce' ),
+				'group'         => __( 'Recipient', 'sugarcommerce' ),
 				'type'          => 'boolean',
-				'description'   => __( 'Check if the user is a registered vendor.', 'arraypress' ),
+				'description'   => __( 'Check if the user is a registered vendor.', 'sugarcommerce' ),
 				'compare_value' => fn( $args ) => RecipientHelper::is_vendor( $args ),
 				'required_args' => [],
 			],
 			'edd_recipient_commission_rate' => [
-				'label'         => __( 'Commission Rate (%)', 'arraypress' ),
-				'group'         => __( 'Recipient', 'arraypress' ),
+				'label'         => __( 'Commission Rate (%)', 'sugarcommerce' ),
+				'group'         => __( 'Recipient', 'sugarcommerce' ),
 				'type'          => 'number',
-				'placeholder'   => __( 'e.g. 30', 'arraypress' ),
+				'placeholder'   => __( 'e.g. 30', 'sugarcommerce' ),
 				'min'           => 0,
 				'max'           => 100,
 				'step'          => 0.1,
-				'description'   => __( 'The effective commission rate for this recipient.', 'arraypress' ),
+				'description'   => __( 'The effective commission rate for this recipient.', 'sugarcommerce' ),
 				'compare_value' => fn( $args ) => RecipientHelper::get_commission_rate( $args ),
 				'required_args' => [],
 			],

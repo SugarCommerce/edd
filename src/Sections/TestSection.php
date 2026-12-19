@@ -2,13 +2,13 @@
 /**
  * Test Section for EDD Field Registry
  *
- * @package ArrayPress/EDD-Utils
+ * @package SugarCommerce\EDD
  * @since   2.0.0
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Sections;
+namespace SugarCommerce\EDD\Sections;
 
 /**
  * Test Section

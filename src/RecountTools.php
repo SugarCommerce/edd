@@ -2,7 +2,7 @@
 /**
  * Recount Tools Registration for Easy Digital Downloads
  *
- * @package     ArrayPress\EDD\Register
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright 2024, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @version     1.0.0
@@ -11,7 +11,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register;
+namespace SugarCommerce\EDD;
 
 use WP_Error;
 
@@ -49,7 +49,7 @@ class RecountTools {
 		if ( empty( $tools ) ) {
 			return new WP_Error(
 				'empty_tools',
-				__( 'Tools array cannot be empty.', 'arraypress' )
+				__( 'Tools array cannot be empty.', 'sugarcommerce' )
 			);
 		}
 
@@ -59,7 +59,7 @@ class RecountTools {
 			if ( empty( $key ) ) {
 				return new WP_Error(
 					'invalid_tool_key',
-					__( 'Tool key cannot be empty.', 'arraypress' )
+					__( 'Tool key cannot be empty.', 'sugarcommerce' )
 				);
 			}
 
@@ -69,7 +69,7 @@ class RecountTools {
 					return new WP_Error(
 						'invalid_callback',
 						/* translators: %s: the tool key. */
-						sprintf( __( 'Tool "%s" callback must be callable.', 'arraypress' ), $key )
+						sprintf( __( 'Tool "%s" callback must be callable.', 'sugarcommerce' ), $key )
 					);
 				}
 
@@ -77,7 +77,7 @@ class RecountTools {
 					return new WP_Error(
 						'invalid_count_callback',
 						/* translators: %s: the tool key. */
-						sprintf( __( 'Tool "%s" count_callback must be callable.', 'arraypress' ), $key )
+						sprintf( __( 'Tool "%s" count_callback must be callable.', 'sugarcommerce' ), $key )
 					);
 				}
 
@@ -97,7 +97,7 @@ class RecountTools {
 					return new WP_Error(
 						'missing_tool_class',
 						/* translators: %s: the tool key. */
-						sprintf( __( 'Tool "%s" must have a class.', 'arraypress' ), $key )
+						sprintf( __( 'Tool "%s" must have a class.', 'sugarcommerce' ), $key )
 					);
 				}
 
@@ -105,7 +105,7 @@ class RecountTools {
 					return new WP_Error(
 						'missing_tool_file',
 						/* translators: %s: the tool key. */
-						sprintf( __( 'Tool "%s" must have a file path.', 'arraypress' ), $key )
+						sprintf( __( 'Tool "%s" must have a file path.', 'sugarcommerce' ), $key )
 					);
 				}
 
@@ -119,7 +119,7 @@ class RecountTools {
 				return new WP_Error(
 					'invalid_tool_config',
 					/* translators: %s: the tool key. */
-					sprintf( __( 'Tool "%s" must have either (callback + count_callback) or (class + file).', 'arraypress' ), $key )
+					sprintf( __( 'Tool "%s" must have either (callback + count_callback) or (class + file).', 'sugarcommerce' ), $key )
 				);
 			}
 

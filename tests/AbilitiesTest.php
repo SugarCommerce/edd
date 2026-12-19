@@ -2,17 +2,17 @@
 /**
  * A plugin's abilities on EDD's list.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests;
+namespace SugarCommerce\EDD\Tests;
 
-use ArrayPress\EDD\Register\Abilities;
-use ArrayPress\EDD\Register\Tests\Doubles\Abilities\ThingCreate;
-use ArrayPress\EDD\Register\Tests\Doubles\Abilities\ThingDelete;
-use ArrayPress\EDD\Register\Tests\Doubles\Abilities\ThingList;
+use SugarCommerce\EDD\Abilities;
+use SugarCommerce\EDD\Tests\Doubles\Abilities\ThingCreate;
+use SugarCommerce\EDD\Tests\Doubles\Abilities\ThingDelete;
+use SugarCommerce\EDD\Tests\Doubles\Abilities\ThingList;
 use EDD\Abilities\Loader;
 use PHPUnit\Framework\TestCase;
 use WP_Error;
@@ -30,16 +30,16 @@ final class AbilitiesTest extends TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
-		if ( ! EDD_REGISTRARS_HAS_EDD_ABILITIES ) {
+		if ( ! SUGARCOMMERCE_EDD_HAS_EDD_ABILITIES ) {
 			$this->markTestSkipped( 'Easy Digital Downloads 3.7.1 or later is not beside the libraries (or at EDD_PLUGIN_DIR).' );
 		}
 
-		edd_registrars_reset();
+		sugarcommerce_edd_reset();
 		Abilities::reset();
 
-		$GLOBALS['edd_registrars_options']   = [];
-		$GLOBALS['edd_registrars_abilities'] = [];
-		$GLOBALS['edd_registrars_notes']     = [];
+		$GLOBALS['sugarcommerce_edd_options']   = [];
+		$GLOBALS['sugarcommerce_edd_abilities'] = [];
+		$GLOBALS['sugarcommerce_edd_notes']     = [];
 
 		Abilities::register(
 			'things',
@@ -85,7 +85,7 @@ final class AbilitiesTest extends TestCase {
 	}
 
 	public function test_the_abilities_join_edds_list_under_their_slugs(): void {
-		$this->assertCount( 1, edd_registrars_hooked( 'edd/abilities/registered' ) );
+		$this->assertCount( 1, sugarcommerce_edd_hooked( 'edd/abilities/registered' ) );
 
 		$list = Abilities::add( [ 'order-read' => 'EDD\\Abilities\\Orders\\Read' ] );
 
@@ -98,7 +98,7 @@ final class AbilitiesTest extends TestCase {
 
 	public function test_a_write_on_a_read_class_is_left_off_so_it_cannot_dodge_the_switch(): void {
 		$this->assertArrayNotHasKey( 'thing-wrong', Abilities::add( [] ) );
-		$this->assertNotEmpty( $GLOBALS['edd_registrars']['wrong'] );
+		$this->assertNotEmpty( $GLOBALS['sugarcommerce_edd']['wrong'] );
 	}
 
 	public function test_a_slug_already_on_the_list_keeps_its_class(): void {
@@ -118,7 +118,7 @@ final class AbilitiesTest extends TestCase {
 	public function test_a_read_registers_with_edds_category_annotations_and_its_own_meta(): void {
 		( new ThingList() )->register();
 
-		$args = $GLOBALS['edd_registrars_abilities']['edd/thing-list'];
+		$args = $GLOBALS['sugarcommerce_edd_abilities']['edd/thing-list'];
 
 		$this->assertSame( 'List things', $args['label'] );
 		$this->assertSame( 'Every thing.', $args['description'] );
@@ -129,7 +129,7 @@ final class AbilitiesTest extends TestCase {
 		$this->assertFalse( $args['input_schema']['additionalProperties'] );
 		$this->assertSame( [], $args['input_schema']['default'] );
 		$this->assertSame( 'object', $args['output_schema']['type'] );
-		$this->assertSame( [], edd_registrars_hooked( 'wp_register_ability_args' ), 'The meta filter is taken off again.' );
+		$this->assertSame( [], sugarcommerce_edd_hooked( 'wp_register_ability_args' ), 'The meta filter is taken off again.' );
 	}
 
 	public function test_a_read_runs_its_definition_on_checked_input(): void {
@@ -145,7 +145,7 @@ final class AbilitiesTest extends TestCase {
 
 		$this->assertFalse( $ability->check_permissions( [ 'name' => 'A' ] ) );
 
-		$GLOBALS['edd_registrars_options'][ Loader::WRITE_SETTING ] = true;
+		$GLOBALS['sugarcommerce_edd_options'][ Loader::WRITE_SETTING ] = true;
 
 		$this->assertTrue( $ability->check_permissions( [ 'name' => 'A' ] ) );
 
@@ -161,7 +161,7 @@ final class AbilitiesTest extends TestCase {
 
 		$this->assertSame( 'edd_ability_missing_input', $ability->execute( [] )->get_error_code() );
 		$this->assertSame( [ 'name' => 'A' ], $ability->execute( [ 'name' => 'A' ] ) );
-		$this->assertSame( [], $GLOBALS['edd_registrars_notes'], 'Nothing to note without an order.' );
+		$this->assertSame( [], $GLOBALS['sugarcommerce_edd_notes'], 'Nothing to note without an order.' );
 
 		$ability->execute(
 			[
@@ -170,15 +170,15 @@ final class AbilitiesTest extends TestCase {
 			]
 		);
 
-		$this->assertSame( 12, $GLOBALS['edd_registrars_notes'][0]['object_id'] );
-		$this->assertSame( 'order', $GLOBALS['edd_registrars_notes'][0]['object_type'] );
-		$this->assertStringContainsString( 'edd/thing-create', $GLOBALS['edd_registrars_notes'][0]['content'] );
+		$this->assertSame( 12, $GLOBALS['sugarcommerce_edd_notes'][0]['object_id'] );
+		$this->assertSame( 'order', $GLOBALS['sugarcommerce_edd_notes'][0]['object_type'] );
+		$this->assertStringContainsString( 'edd/thing-create', $GLOBALS['sugarcommerce_edd_notes'][0]['content'] );
 	}
 
 	public function test_a_destroy_is_destructive_with_its_own_capability(): void {
 		( new ThingDelete() )->register();
 
-		$args = $GLOBALS['edd_registrars_abilities']['edd/thing-delete'];
+		$args = $GLOBALS['sugarcommerce_edd_abilities']['edd/thing-delete'];
 
 		$this->assertTrue( $args['meta']['annotations']['destructive'] );
 		$this->assertFalse( $args['meta']['annotations']['readonly'] );
@@ -186,7 +186,7 @@ final class AbilitiesTest extends TestCase {
 		$this->assertSame( 'thing-delete', $args['description'], 'No description: the label.' );
 		$this->assertSame( 'nope', ( new ThingDelete() )->execute()->get_error_code() );
 
-		$GLOBALS['edd_registrars_options'][ Loader::WRITE_SETTING ] = true;
+		$GLOBALS['sugarcommerce_edd_options'][ Loader::WRITE_SETTING ] = true;
 		$GLOBALS['edd_rc_test_caps']                                = [ 'manage_things' ];
 
 		$this->assertFalse( ( new ThingDelete() )->check_permissions() );

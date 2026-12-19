@@ -2,7 +2,7 @@
 /**
  * One plugin's log of refused checkouts.
  *
- * @package     ArrayPress\EDD\Register\Refusals
+ * @package     SugarCommerce\EDD\Refusals
  * @copyright   Copyright (c) 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @since       1.0.0
@@ -10,7 +10,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Refusals;
+namespace SugarCommerce\EDD\Refusals;
 
 use InvalidArgumentException;
 use SugarCommerce\CustomTables\Retention;
@@ -160,7 +160,7 @@ final class Log {
 	 * @since 1.0.0
 	 */
 	public function label(): string {
-		return '' !== (string) $this->config['label'] ? (string) $this->config['label'] : __( 'Refused checkouts', 'arraypress' );
+		return '' !== (string) $this->config['label'] ? (string) $this->config['label'] : __( 'Refused checkouts', 'sugarcommerce' );
 	}
 
 	/**

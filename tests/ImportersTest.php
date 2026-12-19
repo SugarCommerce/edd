@@ -2,7 +2,7 @@
 /**
  * CSV importers on EDD's Tools > Import.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
@@ -61,20 +61,20 @@ namespace {
 			'esc_attr_e'         => static fn( $text ) => print( esc_attr( $text ) ),
 			'esc_html_e'         => static fn( $text ) => print( esc_html( $text ) ),
 			'_n'                 => static fn( $one, $many, $count ) => 1 === $count ? $one : $many,
-			'get_transient'      => static fn( $key ) => $GLOBALS['edd_registrars_transients'][ $key ] ?? false,
+			'get_transient'      => static fn( $key ) => $GLOBALS['sugarcommerce_edd_transients'][ $key ] ?? false,
 			'set_transient'      => static function ( $key, $value ) {
-				$GLOBALS['edd_registrars_transients'][ $key ] = $value;
+				$GLOBALS['sugarcommerce_edd_transients'][ $key ] = $value;
 			},
 			'delete_transient'   => static function ( $key ) {
-				unset( $GLOBALS['edd_registrars_transients'][ $key ] );
+				unset( $GLOBALS['sugarcommerce_edd_transients'][ $key ] );
 			},
 			'get_current_user_id' => static fn() => 1,
 			'wp_doing_ajax'      => static fn() => false,
-		] as $edd_registrars_name => $edd_registrars_stub
+		] as $sugarcommerce_edd_name => $sugarcommerce_edd_stub
 	) {
-		if ( ! function_exists( $edd_registrars_name ) ) {
-			$GLOBALS['edd_registrars_stubs'][ $edd_registrars_name ] = $edd_registrars_stub;
-			eval( 'function ' . $edd_registrars_name . '( ...$args ) { return ( $GLOBALS["edd_registrars_stubs"]["' . $edd_registrars_name . '"] )( ...$args ); }' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- test stand-ins for WordPress functions.
+		if ( ! function_exists( $sugarcommerce_edd_name ) ) {
+			$GLOBALS['sugarcommerce_edd_stubs'][ $sugarcommerce_edd_name ] = $sugarcommerce_edd_stub;
+			eval( 'function ' . $sugarcommerce_edd_name . '( ...$args ) { return ( $GLOBALS["sugarcommerce_edd_stubs"]["' . $sugarcommerce_edd_name . '"] )( ...$args ); }' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- test stand-ins for WordPress functions.
 		}
 	}
 
@@ -85,12 +85,12 @@ namespace {
 	/**
 	 * A plugin's importer: nothing of its own.
 	 */
-	class Edd_Registrars_Test_Rules_Import extends ArrayPress\EDD\Register\Importers\RowImport {}
+	class SugarCommerce_EDD_Test_Rules_Import extends SugarCommerce\EDD\Importers\RowImport {}
 }
 
-namespace ArrayPress\EDD\Register\Tests {
+namespace SugarCommerce\EDD\Tests {
 
-	use ArrayPress\EDD\Register\Importers;
+	use SugarCommerce\EDD\Importers;
 	use PHPUnit\Framework\TestCase;
 	use WP_Error;
 
@@ -108,16 +108,16 @@ namespace ArrayPress\EDD\Register\Tests {
 
 		protected function setUp(): void {
 			parent::setUp();
-			edd_registrars_reset();
+			sugarcommerce_edd_reset();
 			Importers::reset();
 			self::$rows                           = [];
-			$GLOBALS['edd_registrars_transients'] = [];
+			$GLOBALS['sugarcommerce_edd_transients'] = [];
 			unset( $GLOBALS['edd_rc_test_caps'] );
 		}
 
 		private function register(): void {
 			Importers::register(
-				'Edd_Registrars_Test_Rules_Import',
+				'SugarCommerce_EDD_Test_Rules_Import',
 				[
 					'file'     => __FILE__,
 					'title'    => 'Import Rules',
@@ -145,23 +145,23 @@ namespace ArrayPress\EDD\Register\Tests {
 			$this->assertFalse( Importers::register( 'My\\Import', [ 'file' => __FILE__, 'process' => 'strlen' ] ) );
 			$this->assertFalse( Importers::register( 'My_Import', [ 'file' => __FILE__ ] ) );
 			$this->assertFalse( Importers::register( 'My_Import', [ 'process' => 'strlen' ] ) );
-			$this->assertSame( [], edd_registrars_hooked( 'edd_accepted_importer_classes' ) );
+			$this->assertSame( [], sugarcommerce_edd_hooked( 'edd_accepted_importer_classes' ) );
 		}
 
 		public function test_edd_accepts_the_class_and_the_box_has_a_select_for_each_field(): void {
 			$this->register();
 
-			$accept = edd_registrars_hooked( 'edd_accepted_importer_classes' )[0]['callback'];
+			$accept = sugarcommerce_edd_hooked( 'edd_accepted_importer_classes' )[0]['callback'];
 
-			$this->assertSame( [ 'EDD_Batch_Import_Payments', 'Edd_Registrars_Test_Rules_Import' ], $accept( [ 'EDD_Batch_Import_Payments' ] ) );
-			$this->assertCount( 1, edd_registrars_hooked( 'edd_batch_import_class_include' ) );
+			$this->assertSame( [ 'EDD_Batch_Import_Payments', 'SugarCommerce_EDD_Test_Rules_Import' ], $accept( [ 'EDD_Batch_Import_Payments' ] ) );
+			$this->assertCount( 1, sugarcommerce_edd_hooked( 'edd_batch_import_class_include' ) );
 
 			ob_start();
 			Importers::render();
 			$html = (string) ob_get_clean();
 
 			$this->assertStringContainsString( 'class="edd-import-form edd-import-export-form"', $html );
-			$this->assertStringContainsString( 'name="edd-import-class" value="Edd_Registrars_Test_Rules_Import"', $html );
+			$this->assertStringContainsString( 'name="edd-import-class" value="SugarCommerce_EDD_Test_Rules_Import"', $html );
 			$this->assertStringContainsString( 'name="edd-import-field[name]" class="edd-import-csv-column" data-field="name"', $html );
 			$this->assertStringContainsString( 'name="edd-import-field[amount]" class="edd-import-csv-column" data-field="Price"', $html );
 			$this->assertStringContainsString( '<h2 class="hndle"><span>Import Rules</span></h2>', $html );
@@ -179,7 +179,7 @@ namespace ArrayPress\EDD\Register\Tests {
 			$file = tempnam( sys_get_temp_dir(), 'csv' );
 			file_put_contents( $file, "\xEF\xBB\xBFid,name,Price,extra\n1,\"Big, \"\"bold\"\" fee\",2.50,x\n2,,3\n3,\"Two\nlines\",4\n" );
 
-			$import = new \Edd_Registrars_Test_Rules_Import( $file, 1 );
+			$import = new \SugarCommerce_EDD_Test_Rules_Import( $file, 1 );
 			$import->map_fields(
 				[
 					'id'     => 'id',
@@ -227,7 +227,7 @@ namespace ArrayPress\EDD\Register\Tests {
 			$file = tempnam( sys_get_temp_dir(), 'csv' );
 			file_put_contents( $file, "id,name,Price\n1,\"Files in C:\\\",10\n2,\"Next\",20\n" );
 
-			$import = new \Edd_Registrars_Test_Rules_Import( $file, 1 );
+			$import = new \SugarCommerce_EDD_Test_Rules_Import( $file, 1 );
 
 			unlink( $file );
 

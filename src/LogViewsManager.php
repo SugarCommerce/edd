@@ -4,13 +4,13 @@
  *
  * A library for easily registering custom log views in Easy Digital Downloads.
  *
- * @package     ArrayPress\EDD\Register\LogViews
+ * @package     SugarCommerce\EDD\LogViews
  * @copyright   Copyright (c) 2024, ArrayPress Limited
  * @license     GPL2+
  * @since       1.0.0
  */
 
-namespace ArrayPress\EDD\Register;
+namespace SugarCommerce\EDD;
 
 // Exit if accessed directly
 if ( ! defined( 'ABSPATH' ) ) {

@@ -2,7 +2,7 @@
 /**
  * What the buyer was trying to buy, and who they said they were.
  *
- * @package     ArrayPress\EDD\Register\Refusals
+ * @package     SugarCommerce\EDD\Refusals
  * @copyright   Copyright (c) 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @since       1.0.0
@@ -10,7 +10,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Refusals;
+namespace SugarCommerce\EDD\Refusals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -140,7 +140,7 @@ final class Cart {
 
 			if ( '' === $name ) {
 				/* translators: %d: a product's id. */
-				$name = sprintf( __( 'Product #%d', 'arraypress' ), $line['id'] );
+				$name = sprintf( __( 'Product #%d', 'sugarcommerce' ), $line['id'] );
 			}
 
 			if ( null !== $line['price_id'] && function_exists( 'edd_get_price_option_name' ) ) {

@@ -2,7 +2,7 @@
 /**
  * A plugin's abilities, registered as EDD's own
  *
- * @package     ArrayPress\EDD\Register
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @version     1.0.0
@@ -11,10 +11,10 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register;
+namespace SugarCommerce\EDD;
 
-use ArrayPress\EDD\Register\Abilities\ReadAbility;
-use ArrayPress\EDD\Register\Abilities\WriteAbility;
+use SugarCommerce\EDD\Abilities\ReadAbility;
+use SugarCommerce\EDD\Abilities\WriteAbility;
 
 /**
  * Class Abilities

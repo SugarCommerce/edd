@@ -2,7 +2,7 @@
 /**
  * Base Columns Class
  *
- * @package     ArrayPress\EDD\Register
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright (c) 2024, ArrayPress Limited
  * @license     GPL2+
  * @version     2.0.0
@@ -11,7 +11,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Abstracts;
+namespace SugarCommerce\EDD\Abstracts;
 
 use SugarCommerce\Columns\Abstracts\Columns as BaseColumns;
 use Exception;

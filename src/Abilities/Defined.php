@@ -2,7 +2,7 @@
 /**
  * What an EDD ability made from a definition answers with
  *
- * @package     ArrayPress\EDD\Register
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @version     1.0.0
@@ -11,9 +11,9 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Abilities;
+namespace SugarCommerce\EDD\Abilities;
 
-use ArrayPress\EDD\Register\Abilities;
+use SugarCommerce\EDD\Abilities;
 
 /**
  * Trait Defined
@@ -192,7 +192,7 @@ trait Defined {
 		$execute = $this->definition()['execute'] ?? null;
 
 		if ( ! is_callable( $execute ) ) {
-			return new \WP_Error( 'edd_ability_not_runnable', __( 'This ability has nothing to run.', 'arraypress' ), [ 'status' => 500 ] );
+			return new \WP_Error( 'edd_ability_not_runnable', __( 'This ability has nothing to run.', 'sugarcommerce' ), [ 'status' => 500 ] );
 		}
 
 		$answer = call_user_func( $execute, $input );

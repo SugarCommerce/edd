@@ -7,14 +7,14 @@
  * one bad callback in one column would otherwise take down an entire export
  * halfway through writing a file.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests;
+namespace SugarCommerce\EDD\Tests;
 
-use ArrayPress\EDD\Register\ExportColumns;
+use SugarCommerce\EDD\ExportColumns;
 use PHPUnit\Framework\TestCase;
 use WP_Error;
 

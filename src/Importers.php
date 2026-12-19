@@ -2,7 +2,7 @@
 /**
  * CSV importers on EDD's Tools > Import, through EDD's batch importer
  *
- * @package     ArrayPress\EDD\Register
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @version     1.0.0
@@ -11,7 +11,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register;
+namespace SugarCommerce\EDD;
 
 /**
  * Class Importers
@@ -24,7 +24,7 @@ namespace ArrayPress\EDD\Register;
  * Importers\RowImport is the class, handing each mapped row to a callback:
  *
  *     // my-plugin/includes/class-batch-import-rules.php, loaded only by EDD:
- *     class My_Plugin_Batch_Rules_Import extends \ArrayPress\EDD\Register\Importers\RowImport {}
+ *     class My_Plugin_Batch_Rules_Import extends \SugarCommerce\EDD\Importers\RowImport {}
  *
  *     Importers::register( 'My_Plugin_Batch_Rules_Import', [
  *         'file'     => __DIR__ . '/includes/class-batch-import-rules.php',
@@ -180,17 +180,17 @@ final class Importers {
 						<?php wp_nonce_field( 'edd_ajax_import', 'edd_ajax_import' ); ?>
 						<input type="hidden" name="edd-import-class" value="<?php echo esc_attr( $class_name ); ?>"/>
 						<p><input name="edd-import-file" id="<?php echo esc_attr( $id ); ?>-file" type="file" accept=".csv" required/></p>
-						<input type="submit" value="<?php esc_attr_e( 'Import CSV', 'arraypress' ); ?>" class="button-secondary"/>
+						<input type="submit" value="<?php esc_attr_e( 'Import CSV', 'sugarcommerce' ); ?>" class="button-secondary"/>
 						<span class="spinner"></span>
 					</div>
 					<div class="edd-import-options" style="display:none;">
-						<p><?php esc_html_e( 'Choose the column of your file that holds each field. Fields left on "Ignore" are not changed.', 'arraypress' ); ?></p>
+						<p><?php esc_html_e( 'Choose the column of your file that holds each field. Fields left on "Ignore" are not changed.', 'sugarcommerce' ); ?></p>
 						<table class="widefat edd_repeatable_table striped">
 							<thead>
 							<tr>
-								<th scope="col"><?php esc_html_e( 'Field', 'arraypress' ); ?></th>
-								<th scope="col"><?php esc_html_e( 'CSV column', 'arraypress' ); ?></th>
-								<th scope="col"><?php esc_html_e( 'First row', 'arraypress' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Field', 'sugarcommerce' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'CSV column', 'sugarcommerce' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'First row', 'sugarcommerce' ); ?></th>
 							</tr>
 							</thead>
 							<tbody>
@@ -203,15 +203,15 @@ final class Importers {
 									<td><?php echo esc_html( $label ); ?></td>
 									<td>
 										<select name="edd-import-field[<?php echo esc_attr( (string) $key ); ?>]" class="edd-import-csv-column" data-field="<?php echo esc_attr( $column ); ?>">
-											<option value=""><?php esc_html_e( '- Ignore this field -', 'arraypress' ); ?></option>
+											<option value=""><?php esc_html_e( '- Ignore this field -', 'sugarcommerce' ); ?></option>
 										</select>
 									</td>
-									<td class="edd-import-preview-field"><?php esc_html_e( '- select field to preview data -', 'arraypress' ); ?></td>
+									<td class="edd-import-preview-field"><?php esc_html_e( '- select field to preview data -', 'sugarcommerce' ); ?></td>
 								</tr>
 							<?php endforeach; ?>
 							</tbody>
 						</table>
-						<p class="submit"><button class="button edd-import-proceed button-primary"><?php esc_html_e( 'Process Import', 'arraypress' ); ?></button></p>
+						<p class="submit"><button class="button edd-import-proceed button-primary"><?php esc_html_e( 'Process Import', 'sugarcommerce' ); ?></button></p>
 					</div>
 				</form>
 			</div>

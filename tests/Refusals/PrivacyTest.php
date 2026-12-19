@@ -2,16 +2,16 @@
 /**
  * The personal data export and erasure.
  *
- * @package ArrayPress\EDD\Register\Refusals
+ * @package SugarCommerce\EDD\Refusals
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests\Refusals;
+namespace SugarCommerce\EDD\Tests\Refusals;
 
 use SugarCommerce\Privacy\PersonalData;
-use ArrayPress\EDD\Register\Refusals\Log;
-use ArrayPress\EDD\Register\Refusals\Privacy;
+use SugarCommerce\EDD\Refusals\Log;
+use SugarCommerce\EDD\Refusals\Privacy;
 
 final class PrivacyTest extends TestCase {
 

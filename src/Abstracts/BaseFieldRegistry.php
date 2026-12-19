@@ -2,7 +2,7 @@
 /**
  * Admin Fields for Easy Digital Downloads
  *
- * @package     ArrayPress\EDD\Fields
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright 2024, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @version     1.0.0
@@ -11,7 +11,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Abstracts;
+namespace SugarCommerce\EDD\Abstracts;
 
 /**
  * Base Field Registry Class

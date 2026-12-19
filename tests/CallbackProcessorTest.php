@@ -2,14 +2,14 @@
 /**
  * The recount tools' callback processor.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests;
+namespace SugarCommerce\EDD\Tests;
 
-use ArrayPress\EDD\Register\RecountTools;
+use SugarCommerce\EDD\RecountTools;
 use EDD_Batch_Callback_Processor;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -35,7 +35,7 @@ final class CallbackProcessorTest extends TestCase {
 	 */
 	protected function setUp(): void {
 		parent::setUp();
-		edd_registrars_reset();
+		sugarcommerce_edd_reset();
 
 		( new ReflectionClass( RecountTools::class ) )
 			->getProperty( 'callback_tools' )

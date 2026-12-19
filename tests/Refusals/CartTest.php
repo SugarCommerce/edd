@@ -2,15 +2,15 @@
 /**
  * The cart, the email and the products' names.
  *
- * @package ArrayPress\EDD\Register\Refusals
+ * @package SugarCommerce\EDD\Refusals
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests\Refusals;
+namespace SugarCommerce\EDD\Tests\Refusals;
 
-use ArrayPress\EDD\Register\Refusals\Cart;
-use ArrayPress\EDD\Register\Refusals\Entry;
+use SugarCommerce\EDD\Refusals\Cart;
+use SugarCommerce\EDD\Refusals\Entry;
 
 final class CartTest extends TestCase {
 

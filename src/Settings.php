@@ -2,7 +2,7 @@
 /**
  * Store Settings Sections for Easy Digital Downloads
  *
- * @package     ArrayPress\EDD\Register
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @version     1.0.0
@@ -11,7 +11,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register;
+namespace SugarCommerce\EDD;
 
 use WP_Error;
 
@@ -137,7 +137,7 @@ class Settings {
 		if ( '' === $tab || '' === $section ) {
 			return new WP_Error(
 				'invalid_settings_section',
-				__( 'A settings section needs a tab and a section id.', 'arraypress' )
+				__( 'A settings section needs a tab and a section id.', 'sugarcommerce' )
 			);
 		}
 
@@ -145,7 +145,7 @@ class Settings {
 			return new WP_Error(
 				'invalid_settings_sanitize',
 				/* translators: %s: the section id. */
-				sprintf( __( 'The sanitize option for settings section "%s" must be callable.', 'arraypress' ), $section )
+				sprintf( __( 'The sanitize option for settings section "%s" must be callable.', 'sugarcommerce' ), $section )
 			);
 		}
 
@@ -158,7 +158,7 @@ class Settings {
 		if ( did_action( 'admin_init' ) ) {
 			_doing_it_wrong(
 				__METHOD__,
-				esc_html__( 'Register settings sections on plugins_loaded or init: EDD reads its settings on admin_init.', 'arraypress' ),
+				esc_html__( 'Register settings sections on plugins_loaded or init: EDD reads its settings on admin_init.', 'sugarcommerce' ),
 				'1.0.0'
 			);
 		}
@@ -495,7 +495,7 @@ class Settings {
 				return new WP_Error(
 					'invalid_settings_field',
 					/* translators: %s: the section id. */
-					sprintf( __( 'Every field in settings section "%s" must be an array.', 'arraypress' ), $section )
+					sprintf( __( 'Every field in settings section "%s" must be an array.', 'sugarcommerce' ), $section )
 				);
 			}
 
@@ -505,7 +505,7 @@ class Settings {
 				return new WP_Error(
 					'missing_settings_field_id',
 					/* translators: %s: the section id. */
-					sprintf( __( 'Every field in settings section "%s" needs an id.', 'arraypress' ), $section )
+					sprintf( __( 'Every field in settings section "%s" needs an id.', 'sugarcommerce' ), $section )
 				);
 			}
 
@@ -513,7 +513,7 @@ class Settings {
 				return new WP_Error(
 					'invalid_settings_field_sanitize',
 					/* translators: %s: the setting id. */
-					sprintf( __( 'The sanitize callback for setting "%s" must be callable.', 'arraypress' ), $id )
+					sprintf( __( 'The sanitize callback for setting "%s" must be callable.', 'sugarcommerce' ), $id )
 				);
 			}
 

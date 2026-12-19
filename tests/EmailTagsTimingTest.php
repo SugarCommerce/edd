@@ -7,14 +7,14 @@
  * sometimes after EDD has already read its tags; either way the tags must
  * still reach EDD, once each.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests;
+namespace SugarCommerce\EDD\Tests;
 
-use ArrayPress\EDD\Register\EmailTags;
+use SugarCommerce\EDD\EmailTags;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 
@@ -28,7 +28,7 @@ final class EmailTagsTimingTest extends TestCase {
 	 */
 	protected function setUp(): void {
 		parent::setUp();
-		edd_registrars_reset();
+		sugarcommerce_edd_reset();
 
 		( new ReflectionProperty( EmailTags::class, 'registry' ) )->setValue( null, [] );
 
@@ -41,9 +41,9 @@ final class EmailTagsTimingTest extends TestCase {
 	 * @param string $hook Hook name.
 	 */
 	private function fire( string $hook ): void {
-		$GLOBALS['edd_registrars']['did'][ $hook ] = 1;
+		$GLOBALS['sugarcommerce_edd']['did'][ $hook ] = 1;
 
-		foreach ( edd_registrars_hooked( $hook ) as $hooked ) {
+		foreach ( sugarcommerce_edd_hooked( $hook ) as $hooked ) {
 			call_user_func( $hooked['callback'] );
 		}
 	}
@@ -74,11 +74,11 @@ final class EmailTagsTimingTest extends TestCase {
 	 * Created on init, before EDD asks: the factory hooks straight away.
 	 */
 	public function test_tags_registered_on_init_reach_edd(): void {
-		$GLOBALS['edd_registrars']['did']['plugins_loaded'] = 1;
+		$GLOBALS['sugarcommerce_edd']['did']['plugins_loaded'] = 1;
 
 		EmailTags::register( 'a.php' )->tag( 'one' )->callback( fn() => 'x' )->register();
 
-		$this->assertSame( [], edd_registrars_hooked( 'plugins_loaded' ), 'plugins_loaded has gone; nothing waits on it.' );
+		$this->assertSame( [], sugarcommerce_edd_hooked( 'plugins_loaded' ), 'plugins_loaded has gone; nothing waits on it.' );
 
 		$this->fire( 'edd_add_email_tags' );
 		$this->assertSame( [ 'one' ], $this->sent() );
@@ -88,22 +88,22 @@ final class EmailTagsTimingTest extends TestCase {
 	 * Created after EDD asked: each tag goes to EDD as it is added.
 	 */
 	public function test_tags_registered_after_edd_asked_go_straight_in(): void {
-		$GLOBALS['edd_registrars']['did']['plugins_loaded']     = 1;
-		$GLOBALS['edd_registrars']['did']['edd_add_email_tags'] = 1;
+		$GLOBALS['sugarcommerce_edd']['did']['plugins_loaded']     = 1;
+		$GLOBALS['sugarcommerce_edd']['did']['edd_add_email_tags'] = 1;
 
 		$factory = EmailTags::register( 'a.php' );
 		$factory->tag( 'one' )->callback( fn() => 'x' )->register();
 		$factory->tag( 'two' )->callback( fn() => 'y' )->register();
 
 		$this->assertSame( [ 'one', 'two' ], $this->sent() );
-		$this->assertSame( [], edd_registrars_hooked( 'edd_add_email_tags' ) );
+		$this->assertSame( [], sugarcommerce_edd_hooked( 'edd_add_email_tags' ) );
 	}
 
 	/**
 	 * A tag added after EDD asked is sent, and the earlier ones are not resent.
 	 */
 	public function test_each_tag_is_sent_once(): void {
-		$GLOBALS['edd_registrars']['did']['plugins_loaded'] = 1;
+		$GLOBALS['sugarcommerce_edd']['did']['plugins_loaded'] = 1;
 
 		$factory = EmailTags::register( 'a.php' );
 		$factory->tag( 'one' )->callback( fn() => 'x' )->register();

@@ -2,7 +2,7 @@
 /**
  * Batch Exporters Registry for Easy Digital Downloads
  *
- * @package     ArrayPress\EDD\Register
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright 2024, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @version     1.0.0
@@ -11,7 +11,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register;
+namespace SugarCommerce\EDD;
 
 use WP_Error;
 
@@ -57,7 +57,7 @@ class Exporters {
         if ( empty( $exports ) ) {
             return new WP_Error(
                     'empty_exports',
-                    __( 'Exports array cannot be empty.', 'arraypress' )
+                    __( 'Exports array cannot be empty.', 'sugarcommerce' )
             );
         }
 
@@ -67,7 +67,7 @@ class Exporters {
             if ( empty( $key ) ) {
                 return new WP_Error(
                         'invalid_export_key',
-                        __( 'Export key cannot be empty.', 'arraypress' )
+                        __( 'Export key cannot be empty.', 'sugarcommerce' )
                 );
             }
 
@@ -75,7 +75,7 @@ class Exporters {
                 return new WP_Error(
                         'missing_export_class',
                         /* translators: %s: the export key, e.g. "discounted-orders". */
-                        sprintf( __( 'Export "%s" must have a class.', 'arraypress' ), $key )
+                        sprintf( __( 'Export "%s" must have a class.', 'sugarcommerce' ), $key )
                 );
             }
 
@@ -83,7 +83,7 @@ class Exporters {
                 return new WP_Error(
                         'missing_export_file',
                         /* translators: %s: the export key, e.g. "discounted-orders". */
-                        sprintf( __( 'Export "%s" must have a file path.', 'arraypress' ), $key )
+                        sprintf( __( 'Export "%s" must have a file path.', 'sugarcommerce' ), $key )
                 );
             }
 
@@ -93,7 +93,7 @@ class Exporters {
                 return new WP_Error(
                         'export_file_not_found',
                         /* translators: %s: the resolved path that was looked for. */
-                        sprintf( __( 'Export file not found: %s', 'arraypress' ), $file )
+                        sprintf( __( 'Export file not found: %s', 'sugarcommerce' ), $file )
                 );
             }
 
@@ -105,7 +105,7 @@ class Exporters {
 				'label'       => $export['label'] ?? ucwords( str_replace( '-', ' ', $key ) ),
 				'description' => $export['description'] ?? '',
 				'priority'    => $export['priority'] ?? 60,
-				'button'      => $export['button'] ?? __( 'Generate CSV', 'arraypress' ),
+				'button'      => $export['button'] ?? __( 'Generate CSV', 'sugarcommerce' ),
             ];
 
             // Optional metabox fields.
@@ -156,7 +156,7 @@ class Exporters {
 					'class'       => $export['class'],
 					'class_path'  => $this->get_full_file_path( $export['file'] ),
 					'priority'    => $export['priority'] ?? 60,
-					'button'      => $export['button'] ?? __( 'Generate CSV', 'arraypress' ),
+					'button'      => $export['button'] ?? __( 'Generate CSV', 'sugarcommerce' ),
                 ] );
             } catch ( \Exception $e ) {
                 if ( function_exists( 'edd_debug_log' ) ) {
@@ -351,7 +351,7 @@ class Exporters {
 			'chosen'        => true,
 			'multiple'      => false,
 			'none_selected' => '',
-			'placeholder'   => __( 'All Customers', 'arraypress' ),
+			'placeholder'   => __( 'All Customers', 'sugarcommerce' ),
         ];
 
         $args = wp_parse_args( $field, $defaults );
@@ -373,7 +373,7 @@ class Exporters {
 			'name'        => 'user_id',
 			'chosen'      => true,
 			'multiple'    => false,
-			'placeholder' => __( 'All Users', 'arraypress' ),
+			'placeholder' => __( 'All Users', 'sugarcommerce' ),
         ];
 
         $args = wp_parse_args( $field, $defaults );
@@ -453,7 +453,7 @@ class Exporters {
     private function render_region_field( array $field ): void {
         $defaults = [
 			'id'          => 'edd_reports_filter_regions',
-			'placeholder' => __( 'All Regions', 'arraypress' ),
+			'placeholder' => __( 'All Regions', 'sugarcommerce' ),
         ];
 
         $args = wp_parse_args( $field, $defaults );
@@ -474,7 +474,7 @@ class Exporters {
         $defaults = [
 			'id'               => 'edd_export_status',
 			'name'             => 'status',
-			'show_option_all'  => __( 'All Statuses', 'arraypress' ),
+			'show_option_all'  => __( 'All Statuses', 'sugarcommerce' ),
 			'show_option_none' => false,
 			'selected'         => false,
 			'options'          => edd_get_payment_statuses(),
@@ -499,7 +499,7 @@ class Exporters {
         <fieldset class="edd-from-to-wrapper">
             <legend class="screen-reader-text"><?php echo esc_html( $field['legend'] ?? '' ); ?></legend>
             <label for="<?php echo esc_attr( $field['id'] ); ?>-start" class="screen-reader-text">
-                <?php esc_html_e( 'Set start date', 'arraypress' ); ?>
+                <?php esc_html_e( 'Set start date', 'sugarcommerce' ); ?>
             </label>
             <span id="edd-<?php echo esc_attr( $field['id'] ); ?>-start-wrap">
                 <?php
@@ -507,12 +507,12 @@ class Exporters {
 					'id'          => $field['id'] . '-start',
 					'class'       => 'edd-export-start',
 					'name'        => $field['name'] . '-start',
-					'placeholder' => _x( 'From', 'date filter', 'arraypress' ),
+					'placeholder' => _x( 'From', 'date filter', 'sugarcommerce' ),
                 ] ) );
                 ?>
             </span>
             <label for="<?php echo esc_attr( $field['id'] ); ?>-end" class="screen-reader-text">
-                <?php esc_html_e( 'Set end date', 'arraypress' ); ?>
+                <?php esc_html_e( 'Set end date', 'sugarcommerce' ); ?>
             </label>
             <span id="edd-<?php echo esc_attr( $field['id'] ); ?>-end-wrap">
                 <?php
@@ -520,7 +520,7 @@ class Exporters {
 					'id'          => $field['id'] . '-end',
 					'class'       => 'edd-export-end',
 					'name'        => $field['name'] . '-end',
-					'placeholder' => _x( 'To', 'date filter', 'arraypress' ),
+					'placeholder' => _x( 'To', 'date filter', 'sugarcommerce' ),
                 ] ) );
                 ?>
             </span>
@@ -543,11 +543,11 @@ class Exporters {
         <fieldset class="edd-to-and-from-container">
             <legend class="screen-reader-text"><?php echo esc_html( $field['legend'] ?? '' ); ?></legend>
             <label for="<?php echo esc_attr( $field['id'] ); ?>_month" class="screen-reader-text">
-                <?php echo esc_html( $field['month_label'] ?? __( 'Select month', 'arraypress' ) ); ?>
+                <?php echo esc_html( $field['month_label'] ?? __( 'Select month', 'sugarcommerce' ) ); ?>
             </label>
             <?php $this->print_edd_html( EDD()->html->month_dropdown( $field['name'] . '_month', 0, $field['id'], true ) ); ?>
             <label for="<?php echo esc_attr( $field['id'] ); ?>_year" class="screen-reader-text">
-                <?php echo esc_html( $field['year_label'] ?? __( 'Select year', 'arraypress' ) ); ?>
+                <?php echo esc_html( $field['year_label'] ?? __( 'Select year', 'sugarcommerce' ) ); ?>
             </label>
             <?php $this->print_edd_html( EDD()->html->year_dropdown( $field['name'] . '_year', 0, 5, 0, $field['id'] ) ); ?>
         </fieldset>
@@ -567,7 +567,7 @@ class Exporters {
     private function render_separator( array $field ): void {
         ?>
         <span class="edd-to-and-from--separator">
-            <?php echo esc_html( $field['text'] ?? _x( '&mdash; to &mdash;', 'Date one to date two', 'arraypress' ) ); ?>
+            <?php echo esc_html( $field['text'] ?? _x( '&mdash; to &mdash;', 'Date one to date two', 'sugarcommerce' ) ); ?>
         </span>
         <?php
     }

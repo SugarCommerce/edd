@@ -2,13 +2,13 @@
 /**
  * Configurable Section Base Class for EDD
  *
- * @package ArrayPress/EDD-Utils
+ * @package SugarCommerce\EDD
  * @since   2.0.0
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Sections;
+namespace SugarCommerce\EDD\Sections;
 
 /**
  * Configurable Section Base Class

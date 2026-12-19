@@ -4,7 +4,7 @@
  *
  * Provides order-related utilities for EDD conditions.
  *
- * @package     ArrayPress\EDD\Register\Conditions\Data
+ * @package     SugarCommerce\EDD\Conditions\Data
  * @copyright   Copyright (c) 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @since       1.0.0
@@ -13,10 +13,10 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Conditions\Data;
+namespace SugarCommerce\EDD\Conditions\Data;
 
-use ArrayPress\EDD\Register\Conditions\Data\Customer as CustomerHelper;
-use ArrayPress\EDD\Register\Conditions\Data\Address;
+use SugarCommerce\EDD\Conditions\Data\Customer as CustomerHelper;
+use SugarCommerce\EDD\Conditions\Data\Address;
 use SugarCommerce\Conditions\Helpers\DateTime;
 use SugarCommerce\Conditions\Helpers\Parse;
 use EDD\Orders\Order as EDD_Order;
@@ -539,11 +539,11 @@ class Order {
 		return [
 			[
 				'value' => 'live',
-				'label' => __( 'Live', 'arraypress' ),
+				'label' => __( 'Live', 'sugarcommerce' ),
 			],
 			[
 				'value' => 'test',
-				'label' => __( 'Test', 'arraypress' ),
+				'label' => __( 'Test', 'sugarcommerce' ),
 			],
 		];
 	}

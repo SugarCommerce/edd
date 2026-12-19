@@ -7,28 +7,28 @@
  * out beside the libraries (or EDD_PLUGIN_DIR): the point is that the glue
  * fits EDD's base classes as they are. Without EDD, the test skips.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
 namespace {
 
-	$edd_registrars_edd = rtrim( (string) ( getenv( 'EDD_PLUGIN_DIR' ) ?: dirname( __DIR__, 4 ) . '/easy-digital-downloads' ), '/' );
+	$sugarcommerce_edd_edd = rtrim( (string) ( getenv( 'EDD_PLUGIN_DIR' ) ?: dirname( __DIR__, 5 ) . '/easy-digital-downloads' ), '/' );
 
-	define( 'EDD_REGISTRARS_HAS_EDD_ABILITIES', is_readable( $edd_registrars_edd . '/src/Abilities/Ability.php' ) );
+	define( 'SUGARCOMMERCE_EDD_HAS_EDD_ABILITIES', is_readable( $sugarcommerce_edd_edd . '/src/Abilities/Ability.php' ) );
 
-	if ( EDD_REGISTRARS_HAS_EDD_ABILITIES ) {
-		foreach ( [ 'EventManagement/SubscriberInterface', 'Abilities/Ability', 'Abilities/ReadAbility', 'Abilities/WriteAbility', 'Abilities/Loader', 'Abilities/Registry' ] as $edd_registrars_file ) {
-			require_once $edd_registrars_edd . '/src/' . $edd_registrars_file . '.php';
+	if ( SUGARCOMMERCE_EDD_HAS_EDD_ABILITIES ) {
+		foreach ( [ 'EventManagement/SubscriberInterface', 'Abilities/Ability', 'Abilities/ReadAbility', 'Abilities/WriteAbility', 'Abilities/Loader', 'Abilities/Registry' ] as $sugarcommerce_edd_file ) {
+			require_once $sugarcommerce_edd_edd . '/src/' . $sugarcommerce_edd_file . '.php';
 		}
 	}
 
 	if ( ! function_exists( 'remove_filter' ) ) {
 		function remove_filter( string $hook, $callback, int $priority = 10 ): bool {
-			foreach ( $GLOBALS['edd_registrars']['actions'][ $hook ] ?? [] as $index => $hooked ) {
+			foreach ( $GLOBALS['sugarcommerce_edd']['actions'][ $hook ] ?? [] as $index => $hooked ) {
 				if ( $hooked['callback'] === $callback ) {
-					unset( $GLOBALS['edd_registrars']['actions'][ $hook ][ $index ] );
+					unset( $GLOBALS['sugarcommerce_edd']['actions'][ $hook ][ $index ] );
 				}
 			}
 
@@ -38,7 +38,7 @@ namespace {
 
 	if ( ! function_exists( 'edd_get_option' ) ) {
 		function edd_get_option( $key = '', $fallback = false ) {
-			return $GLOBALS['edd_registrars_options'][ $key ] ?? $fallback;
+			return $GLOBALS['sugarcommerce_edd_options'][ $key ] ?? $fallback;
 		}
 	}
 
@@ -86,11 +86,11 @@ namespace {
 		 * as hooked.
 		 */
 		function wp_register_ability( string $name, array $args ) {
-			foreach ( $GLOBALS['edd_registrars']['actions']['wp_register_ability_args'] ?? [] as $hooked ) {
+			foreach ( $GLOBALS['sugarcommerce_edd']['actions']['wp_register_ability_args'] ?? [] as $hooked ) {
 				$args = call_user_func( $hooked['callback'], $args, $name );
 			}
 
-			$GLOBALS['edd_registrars_abilities'][ $name ] = $args;
+			$GLOBALS['sugarcommerce_edd_abilities'][ $name ] = $args;
 
 			return (object) [ 'name' => $name ];
 		}
@@ -113,23 +113,23 @@ namespace {
 
 	if ( ! function_exists( 'edd_add_note' ) ) {
 		function edd_add_note( $args = [] ) {
-			$GLOBALS['edd_registrars_notes'][] = $args;
+			$GLOBALS['sugarcommerce_edd_notes'][] = $args;
 
 			return 1;
 		}
 	}
 }
 
-namespace ArrayPress\EDD\Register\Tests\Doubles\Abilities {
+namespace SugarCommerce\EDD\Tests\Doubles\Abilities {
 
-	if ( EDD_REGISTRARS_HAS_EDD_ABILITIES ) {
+	if ( SUGARCOMMERCE_EDD_HAS_EDD_ABILITIES ) {
 		/** A plugin's read ability. */
-		final class ThingList extends \ArrayPress\EDD\Register\Abilities\ReadAbility {}
+		final class ThingList extends \SugarCommerce\EDD\Abilities\ReadAbility {}
 
 		/** A plugin's write ability. */
-		final class ThingCreate extends \ArrayPress\EDD\Register\Abilities\WriteAbility {}
+		final class ThingCreate extends \SugarCommerce\EDD\Abilities\WriteAbility {}
 
 		/** A plugin's destroy ability. */
-		final class ThingDelete extends \ArrayPress\EDD\Register\Abilities\WriteAbility {}
+		final class ThingDelete extends \SugarCommerce\EDD\Abilities\WriteAbility {}
 	}
 }

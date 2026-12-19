@@ -7,14 +7,14 @@
  * injection. These tests assert the exact rendered string rather than
  * "contains", because "contains" cannot tell one escape from two.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests;
+namespace SugarCommerce\EDD\Tests;
 
-use ArrayPress\EDD\Register\Tests\Doubles\Registry;
+use SugarCommerce\EDD\Tests\Doubles\Registry;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

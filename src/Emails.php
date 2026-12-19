@@ -2,7 +2,7 @@
 /**
  * Emails a plugin registers with EDD, sent on a store that has never shown them.
  *
- * @package     ArrayPress\EDD\Register
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright (c) 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @since       1.0.0
@@ -10,7 +10,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register;
+namespace SugarCommerce\EDD;
 
 /**
  * Makes sure an email a plugin adds to EDD has its row before it is sent.

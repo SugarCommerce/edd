@@ -2,7 +2,7 @@
 /**
  * Export Columns Registry for Easy Digital Downloads
  *
- * @package     ArrayPress\EDD\Register
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright 2024, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @version     1.0.0
@@ -11,7 +11,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register;
+namespace SugarCommerce\EDD;
 
 use Error;
 use Exception;
@@ -64,14 +64,14 @@ class ExportColumns {
 		if ( empty( $this->type ) ) {
 			return new WP_Error(
 				'invalid_type',
-				__( 'Export type cannot be empty.', 'arraypress' )
+				__( 'Export type cannot be empty.', 'sugarcommerce' )
 			);
 		}
 
 		if ( empty( $columns ) ) {
 			return new WP_Error(
 				'empty_columns',
-				__( 'Columns array cannot be empty.', 'arraypress' )
+				__( 'Columns array cannot be empty.', 'sugarcommerce' )
 			);
 		}
 
@@ -80,7 +80,7 @@ class ExportColumns {
 			if ( empty( $key ) ) {
 				return new WP_Error(
 					'invalid_column_key',
-					__( 'Column key cannot be empty.', 'arraypress' )
+					__( 'Column key cannot be empty.', 'sugarcommerce' )
 				);
 			}
 
@@ -88,7 +88,7 @@ class ExportColumns {
 				return new WP_Error(
 					'missing_column_label',
 					/* translators: %s: the column key, e.g. "notes". */
-					sprintf( __( 'Column "%s" must have a label.', 'arraypress' ), $key )
+					sprintf( __( 'Column "%s" must have a label.', 'sugarcommerce' ), $key )
 				);
 			}
 
@@ -96,7 +96,7 @@ class ExportColumns {
 				return new WP_Error(
 					'invalid_column_callback',
 					/* translators: %s: the column key, e.g. "notes". */
-					sprintf( __( 'Column "%s" must have a valid callback.', 'arraypress' ), $key )
+					sprintf( __( 'Column "%s" must have a valid callback.', 'sugarcommerce' ), $key )
 				);
 			}
 		}

@@ -2,17 +2,17 @@
 /**
  * The EDD conditions, moved here from wp-conditions.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests;
+namespace SugarCommerce\EDD\Tests;
 
-use ArrayPress\EDD\Register\Conditions\Conditions;
-use ArrayPress\EDD\Register\Conditions\Data\CartClock;
-use ArrayPress\EDD\Register\Conditions\Data\Checkout;
-use ArrayPress\EDD\Register\Conditions\Velocity;
+use SugarCommerce\EDD\Conditions\Conditions;
+use SugarCommerce\EDD\Conditions\Data\CartClock;
+use SugarCommerce\EDD\Conditions\Data\Checkout;
+use SugarCommerce\EDD\Conditions\Velocity;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SugarCommerce\Conditions\Conditions as Engine;
@@ -35,7 +35,7 @@ final class ConditionsTest extends TestCase {
 	 */
 	protected function setUp(): void {
 		parent::setUp();
-		edd_registrars_reset();
+		sugarcommerce_edd_reset();
 		unset( $GLOBALS['wpdb'] );
 	}
 
@@ -56,7 +56,7 @@ final class ConditionsTest extends TestCase {
 	 * @return array<string, array>
 	 */
 	private static function group( string $group ): array {
-		return ( 'ArrayPress\\EDD\\Register\\Conditions\\' . $group )::get_all();
+		return ( 'SugarCommerce\\EDD\\Conditions\\' . $group )::get_all();
 	}
 
 	/**
@@ -164,18 +164,18 @@ final class ConditionsTest extends TestCase {
 		Velocity::register();
 
 		foreach ( array_keys( Velocity::KINDS ) as $kind ) {
-			$hooked = edd_registrars_hooked( 'eddtest_conditions_velocity_' . $kind );
+			$hooked = sugarcommerce_edd_hooked( 'eddtest_conditions_velocity_' . $kind );
 
 			$this->assertCount( 1, $hooked, $kind );
 			$this->assertSame( Velocity::PRIORITY, $hooked[0]['priority'] );
 		}
 
-		$this->assertSame( [], edd_registrars_hooked( 'eddtest_conditions_velocity_blocked_attempts_by_ip' ) );
-		$this->assertSame( [], edd_registrars_hooked( 'eddtest_conditions_velocity_orders_by_card_fingerprint' ) );
+		$this->assertSame( [], sugarcommerce_edd_hooked( 'eddtest_conditions_velocity_blocked_attempts_by_ip' ) );
+		$this->assertSame( [], sugarcommerce_edd_hooked( 'eddtest_conditions_velocity_orders_by_card_fingerprint' ) );
 
 		// Once per prefix.
 		Velocity::register();
-		$this->assertCount( 1, edd_registrars_hooked( 'eddtest_conditions_velocity_orders_by_ip' ) );
+		$this->assertCount( 1, sugarcommerce_edd_hooked( 'eddtest_conditions_velocity_orders_by_ip' ) );
 	}
 
 	/**
@@ -187,7 +187,7 @@ final class ConditionsTest extends TestCase {
 		Velocity::register();
 		$wpdb = $this->fake_wpdb( 4 );
 
-		$by_ip = edd_registrars_hooked( 'eddtest2_conditions_velocity_orders_by_ip' )[0]['callback'];
+		$by_ip = sugarcommerce_edd_hooked( 'eddtest2_conditions_velocity_orders_by_ip' )[0]['callback'];
 
 		$this->assertSame( 9, $by_ip( 9, '203.0.113.9', 1, 'hour' ) );
 		$this->assertSame( [], $wpdb->queries );
@@ -196,15 +196,15 @@ final class ConditionsTest extends TestCase {
 		$this->assertStringContainsString( 'SELECT COUNT(*) FROM wp_edd_orders WHERE ip = \'203.0.113.9\'', $wpdb->queries[0] );
 		$this->assertStringContainsString( 'INTERVAL 10 MINUTE', $wpdb->queries[0] );
 
-		$failed = edd_registrars_hooked( 'eddtest2_conditions_velocity_failed_orders_by_email' )[0]['callback'];
+		$failed = sugarcommerce_edd_hooked( 'eddtest2_conditions_velocity_failed_orders_by_email' )[0]['callback'];
 		$failed( null, 'a@example.com', 2, 'day' );
 		$this->assertStringContainsString( "email = 'a@example.com' AND status IN ('failed','revoked','abandoned')", end( $wpdb->queries ) );
 
-		$emails = edd_registrars_hooked( 'eddtest2_conditions_velocity_distinct_emails_by_ip' )[0]['callback'];
+		$emails = sugarcommerce_edd_hooked( 'eddtest2_conditions_velocity_distinct_emails_by_ip' )[0]['callback'];
 		$emails( null, '203.0.113.9', 1, 'hour' );
 		$this->assertStringContainsString( 'SELECT COUNT(DISTINCT email) FROM wp_edd_orders WHERE ip = ', end( $wpdb->queries ) );
 
-		$ips = edd_registrars_hooked( 'eddtest2_conditions_velocity_distinct_ips_by_email' )[0]['callback'];
+		$ips = sugarcommerce_edd_hooked( 'eddtest2_conditions_velocity_distinct_ips_by_email' )[0]['callback'];
 		$ips( null, 'a@example.com', 1, 'hour' );
 		$this->assertStringContainsString( 'SELECT COUNT(DISTINCT ip) FROM wp_edd_orders WHERE email = ', end( $wpdb->queries ) );
 	}
@@ -218,7 +218,7 @@ final class ConditionsTest extends TestCase {
 		Velocity::register();
 		$wpdb = $this->fake_wpdb( 3 );
 
-		$same = edd_registrars_hooked( 'eddtest3_conditions_velocity_same_product_orders_by_email' )[0]['callback'];
+		$same = sugarcommerce_edd_hooked( 'eddtest3_conditions_velocity_same_product_orders_by_email' )[0]['callback'];
 
 		$this->assertSame( 7, $same( 7, 'a@example.com', [ 5 ], 1, 'hour' ) );
 		$this->assertSame( 3, $same( null, 'a@example.com', [ '5', 9, 'x' ], 1, 'hour' ) );
@@ -248,9 +248,9 @@ final class ConditionsTest extends TestCase {
 		Engine::use_prefix( 'eddtest4' );
 		Conditions::register();
 
-		$this->assertNotSame( [], edd_registrars_hooked( 'edd_post_add_to_cart' ) );
-		$this->assertNotSame( [], edd_registrars_hooked( 'edd_empty_cart' ) );
-		$this->assertNotSame( [], edd_registrars_hooked( 'eddtest4_conditions_velocity_orders_by_ip' ) );
+		$this->assertNotSame( [], sugarcommerce_edd_hooked( 'edd_post_add_to_cart' ) );
+		$this->assertNotSame( [], sugarcommerce_edd_hooked( 'edd_empty_cart' ) );
+		$this->assertNotSame( [], sugarcommerce_edd_hooked( 'eddtest4_conditions_velocity_orders_by_ip' ) );
 	}
 
 	/**

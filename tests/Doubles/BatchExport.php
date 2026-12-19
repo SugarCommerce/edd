@@ -6,7 +6,7 @@
  * writes it -- the export_shop_reports capability, through the
  * edd_export_capability filter.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );

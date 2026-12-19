@@ -9,7 +9,7 @@
  * strictest version every time, because a stub that is more permissive than
  * WordPress is a test that passes on markup WordPress would have rejected.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
@@ -21,9 +21,9 @@ declare( strict_types=1 );
  * names for one thing, because two packages happened to be written on
  * different days. One store now, and one accessor for it.
  */
-if ( ! function_exists( 'edd_registrars_reset' ) ) {
-	function edd_registrars_reset(): void {
-		$GLOBALS['edd_registrars'] = [
+if ( ! function_exists( 'sugarcommerce_edd_reset' ) ) {
+	function sugarcommerce_edd_reset(): void {
+		$GLOBALS['sugarcommerce_edd'] = [
 			'actions' => [],
 			'log'     => [],
 			'did'     => [],
@@ -32,7 +32,7 @@ if ( ! function_exists( 'edd_registrars_reset' ) ) {
 	}
 }
 
-if ( ! function_exists( 'edd_registrars_hooked' ) ) {
+if ( ! function_exists( 'sugarcommerce_edd_hooked' ) ) {
 	/**
 	 * What is hooked to one action.
 	 *
@@ -40,12 +40,12 @@ if ( ! function_exists( 'edd_registrars_hooked' ) ) {
 	 *
 	 * @return array<int, array{callback: mixed, priority: int}>
 	 */
-	function edd_registrars_hooked( string $hook ): array {
-		return $GLOBALS['edd_registrars']['actions'][ $hook ] ?? [];
+	function sugarcommerce_edd_hooked( string $hook ): array {
+		return $GLOBALS['sugarcommerce_edd']['actions'][ $hook ] ?? [];
 	}
 }
 
-edd_registrars_reset();
+sugarcommerce_edd_reset();
 
 if ( ! function_exists( 'add_action' ) ) {
 	/**
@@ -63,7 +63,7 @@ if ( ! function_exists( 'add_action' ) ) {
 	 * @return bool
 	 */
 	function add_action( string $hook, $callback, int $priority = 10, int $args = 1 ): bool {
-		$GLOBALS['edd_registrars']['actions'][ $hook ][] = [
+		$GLOBALS['sugarcommerce_edd']['actions'][ $hook ][] = [
 			'callback' => $callback,
 			'priority' => $priority,
 		];
@@ -81,7 +81,7 @@ if ( ! function_exists( 'did_action' ) ) {
 	 * @return int
 	 */
 	function did_action( string $hook ): int {
-		return (int) ( $GLOBALS['edd_registrars']['did'][ $hook ] ?? 0 );
+		return (int) ( $GLOBALS['sugarcommerce_edd']['did'][ $hook ] ?? 0 );
 	}
 }
 
@@ -96,7 +96,7 @@ if ( ! function_exists( '_doing_it_wrong' ) ) {
 	 * @return void
 	 */
 	function _doing_it_wrong( $function_name, $message, $version ): void {
-		$GLOBALS['edd_registrars']['wrong'][] = $function_name;
+		$GLOBALS['sugarcommerce_edd']['wrong'][] = $function_name;
 	}
 }
 
@@ -123,7 +123,7 @@ if ( ! function_exists( 'edd_debug_log' ) ) {
 	 * @return void
 	 */
 	function edd_debug_log( string $message, bool $force = false ): void {
-		$GLOBALS['edd_registrars']['log'][] = $message;
+		$GLOBALS['sugarcommerce_edd']['log'][] = $message;
 	}
 }
 
@@ -282,7 +282,7 @@ if ( ! function_exists( 'add_filter' ) ) {
 	 * @return bool
 	 */
 	function add_filter( string $hook, $callback, int $priority = 10, int $args = 1 ): bool {
-		$GLOBALS['edd_registrars']['actions'][ $hook ][] = [
+		$GLOBALS['sugarcommerce_edd']['actions'][ $hook ][] = [
 			'callback' => $callback,
 			'priority' => $priority,
 			'args'     => $args,
@@ -432,7 +432,7 @@ if ( ! function_exists( 'edd_debug_log_exception' ) ) {
 	 * @return void
 	 */
 	function edd_debug_log_exception( $exception ): void {
-		$GLOBALS['edd_registrars']['log'][] = get_class( $exception ) . ': ' . $exception->getMessage();
+		$GLOBALS['sugarcommerce_edd']['log'][] = get_class( $exception ) . ': ' . $exception->getMessage();
 	}
 }
 
@@ -454,8 +454,8 @@ if ( ! function_exists( 'edd_add_email_tag' ) ) {
 
 /*
  * EDD's emails table and email registry, for Emails: rows are kept by email id
- * in $GLOBALS['edd_registrars_emails'], and the registry hands out the
- * templates in $GLOBALS['edd_registrars_email_templates'].
+ * in $GLOBALS['sugarcommerce_edd_emails'], and the registry hands out the
+ * templates in $GLOBALS['sugarcommerce_edd_email_templates'].
  */
 if ( ! function_exists( 'edd_get_email' ) ) {
 	/**
@@ -466,7 +466,7 @@ if ( ! function_exists( 'edd_get_email' ) ) {
 	 * @return object|false
 	 */
 	function edd_get_email( $email_id ) {
-		return $GLOBALS['edd_registrars_emails'][ $email_id ] ?? false;
+		return $GLOBALS['sugarcommerce_edd_emails'][ $email_id ] ?? false;
 	}
 }
 
@@ -486,7 +486,7 @@ if ( ! function_exists( 'edd_get_email_registry' ) ) {
 			 * @return object|false
 			 */
 			public function get_email_by_id( $email_id ) {
-				return $GLOBALS['edd_registrars_email_templates'][ $email_id ] ?? false;
+				return $GLOBALS['sugarcommerce_edd_email_templates'][ $email_id ] ?? false;
 			}
 		};
 	}
@@ -499,7 +499,7 @@ if ( ! function_exists( 'current_filter' ) ) {
 	 * @return string
 	 */
 	function current_filter(): string {
-		return $GLOBALS['edd_registrars_current_filter'] ?? '';
+		return $GLOBALS['sugarcommerce_edd_current_filter'] ?? '';
 	}
 }
 
@@ -512,9 +512,9 @@ foreach ( [
 	'edd_get_country_list'     => [ 'US' => 'United States', 'GB' => 'United Kingdom' ],
 	'edd_get_payment_statuses' => [ 'complete' => 'Completed', 'failed' => 'Failed' ],
 	'edd_get_payment_gateways' => [ 'stripe' => [ 'admin_label' => 'Stripe' ] ],
-] as $edd_registrars_fn => $edd_registrars_list ) {
-	if ( ! function_exists( $edd_registrars_fn ) ) {
-		eval( 'function ' . $edd_registrars_fn . '() { return ' . var_export( $edd_registrars_list, true ) . '; }' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged
+] as $sugarcommerce_edd_fn => $sugarcommerce_edd_list ) {
+	if ( ! function_exists( $sugarcommerce_edd_fn ) ) {
+		eval( 'function ' . $sugarcommerce_edd_fn . '() { return ' . var_export( $sugarcommerce_edd_list, true ) . '; }' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged
 	}
 }
 

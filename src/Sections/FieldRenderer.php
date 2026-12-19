@@ -2,15 +2,15 @@
 /**
  * Section Field Renderer for EDD
  *
- * @package ArrayPress/EDD-Utils
+ * @package SugarCommerce\EDD
  * @since   2.0.0
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Sections;
+namespace SugarCommerce\EDD\Sections;
 
-use ArrayPress\EDD\Register\Abstracts\BaseFieldRegistry;
+use SugarCommerce\EDD\Abstracts\BaseFieldRegistry;
 
 /**
  * Section Field Renderer

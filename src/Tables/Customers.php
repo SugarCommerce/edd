@@ -5,7 +5,7 @@
  * Handles custom column registration for Easy Digital Downloads customers.
  * Integrates with EDD's customer table filters and provides customer-specific functionality.
  *
- * @package     ArrayPress\EDD\Register
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright (c) 2024, ArrayPress Limited
  * @license     GPL2+
  * @version     1.0.0
@@ -14,16 +14,16 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tables;
+namespace SugarCommerce\EDD\Tables;
 
-use ArrayPress\EDD\Register\Abstracts\Columns;
+use SugarCommerce\EDD\Abstracts\Columns;
 
 /**
  * Class Customers
  *
  * Manages custom columns for EDD customers in the WordPress admin.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 class Customers extends Columns {
 

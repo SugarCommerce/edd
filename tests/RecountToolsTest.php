@@ -2,14 +2,14 @@
 /**
  * RecountTools tests.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests;
+namespace SugarCommerce\EDD\Tests;
 
-use ArrayPress\EDD\Register\RecountTools;
+use SugarCommerce\EDD\RecountTools;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use WP_Error;
@@ -24,7 +24,7 @@ final class RecountToolsTest extends TestCase {
 	 */
 	protected function setUp(): void {
 		parent::setUp();
-		edd_registrars_reset();
+		sugarcommerce_edd_reset();
 
 		// The callback registry is static, so it outlives the instance.
 		( new ReflectionClass( RecountTools::class ) )
@@ -290,7 +290,7 @@ final class RecountToolsTest extends TestCase {
 		( new RecountTools() )->register( [ 'x' => $this->callback_tool() ] );
 
 		foreach ( [ 'edd_recount_tool_options', 'edd_recount_tool_descriptions', 'edd_batch_export_class_include' ] as $hook ) {
-			$this->assertCount( 1, edd_registrars_hooked( $hook ), $hook );
+			$this->assertCount( 1, sugarcommerce_edd_hooked( $hook ), $hook );
 		}
 	}
 
@@ -307,7 +307,7 @@ final class RecountToolsTest extends TestCase {
 		$tools->register( [ 'a' => $this->callback_tool() ] );
 		$tools->register( [ 'b' => $this->callback_tool() ] );
 
-		$this->assertCount( 1, edd_registrars_hooked( 'edd_recount_tool_options' ) );
+		$this->assertCount( 1, sugarcommerce_edd_hooked( 'edd_recount_tool_options' ) );
 	}
 
 	/**
@@ -334,7 +334,7 @@ final class RecountToolsTest extends TestCase {
 	public function test_invalid_registration_adds_no_hooks(): void {
 		( new RecountTools() )->register( [ 'x' => [ 'nothing' => 'useful' ] ] );
 
-		$this->assertCount( 0, edd_registrars_hooked( 'edd_recount_tool_options' ) );
+		$this->assertCount( 0, sugarcommerce_edd_hooked( 'edd_recount_tool_options' ) );
 	}
 
 	/**

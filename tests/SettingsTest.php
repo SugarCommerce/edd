@@ -6,14 +6,14 @@
  * calls what was hooked the way EDD would: the section list, the tab's
  * settings, and the section's sanitize filter on save.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests;
+namespace SugarCommerce\EDD\Tests;
 
-use ArrayPress\EDD\Register\Settings;
+use SugarCommerce\EDD\Settings;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use WP_Error;
@@ -28,7 +28,7 @@ final class SettingsTest extends TestCase {
 	 */
 	protected function setUp(): void {
 		parent::setUp();
-		edd_registrars_reset();
+		sugarcommerce_edd_reset();
 
 		( new ReflectionProperty( Settings::class, 'registry' ) )->setValue( null, [] );
 	}
@@ -42,7 +42,7 @@ final class SettingsTest extends TestCase {
 	 * @return mixed
 	 */
 	private function filter( string $hook, $value ) {
-		foreach ( edd_registrars_hooked( $hook ) as $hooked ) {
+		foreach ( sugarcommerce_edd_hooked( $hook ) as $hooked ) {
 			$value = call_user_func( $hooked['callback'], $value );
 		}
 
@@ -112,8 +112,8 @@ final class SettingsTest extends TestCase {
 	public function test_the_privacy_tab_uses_its_own_filter(): void {
 		Settings::register( 'privacy', 'mine', 'Mine', [ 'p_one' => [ 'type' => 'text' ] ] );
 
-		$this->assertNotEmpty( edd_registrars_hooked( 'edd_settings_section_privacy' ) );
-		$this->assertSame( [], edd_registrars_hooked( 'edd_settings_sections_privacy' ) );
+		$this->assertNotEmpty( sugarcommerce_edd_hooked( 'edd_settings_section_privacy' ) );
+		$this->assertSame( [], sugarcommerce_edd_hooked( 'edd_settings_sections_privacy' ) );
 	}
 
 	/**
@@ -161,7 +161,7 @@ final class SettingsTest extends TestCase {
 
 		$this->assertSame( $first, $second );
 		$this->assertArrayHasKey( 'cf_more', $first->get_fields() );
-		$this->assertCount( 1, edd_registrars_hooked( 'edd_settings_emails' ), 'Hooked once.' );
+		$this->assertCount( 1, sugarcommerce_edd_hooked( 'edd_settings_emails' ), 'Hooked once.' );
 		$this->assertSame( [ 'contact_form' => 'Contact Form' ], $this->filter( 'edd_settings_sections_emails', [] ), 'An empty label keeps the name.' );
 	}
 
@@ -197,12 +197,12 @@ final class SettingsTest extends TestCase {
 	 */
 	public function test_registering_late_is_flagged(): void {
 		$this->section();
-		$this->assertSame( [], $GLOBALS['edd_registrars']['wrong'] );
+		$this->assertSame( [], $GLOBALS['sugarcommerce_edd']['wrong'] );
 
-		$GLOBALS['edd_registrars']['did']['admin_init'] = 1;
+		$GLOBALS['sugarcommerce_edd']['did']['admin_init'] = 1;
 		Settings::register( 'misc', 'late', 'Late', [ 'l' => [ 'type' => 'text' ] ] );
 
-		$this->assertCount( 1, $GLOBALS['edd_registrars']['wrong'] );
+		$this->assertCount( 1, $GLOBALS['sugarcommerce_edd']['wrong'] );
 	}
 
 	/**

@@ -5,7 +5,7 @@
  * Handles custom column registration for Easy Digital Downloads orders.
  * Integrates with EDD's order table filters and query system.
  *
- * @package     ArrayPress\EDD\Register
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright (c) 2024, ArrayPress Limited
  * @license     GPL2+
  * @version     1.0.0
@@ -14,16 +14,16 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tables;
+namespace SugarCommerce\EDD\Tables;
 
-use ArrayPress\EDD\Register\Abstracts\Columns;
+use SugarCommerce\EDD\Abstracts\Columns;
 
 /**
  * Class Orders
  *
  * Manages custom columns for EDD orders in the WordPress admin.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 class Orders extends Columns {
 

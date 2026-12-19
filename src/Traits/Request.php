@@ -4,7 +4,7 @@
  *
  * Provides methods for handling request parameters, particularly for sorting.
  *
- * @package     ArrayPress\EDD\Register
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright (c) 2024, ArrayPress Limited
  * @license     GPL2+
  * @version     1.0.0
@@ -13,14 +13,14 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Traits;
+namespace SugarCommerce\EDD\Traits;
 
 /**
  * Trait Request
  *
  * Request parameter handling utilities.
  *
- * @package ArrayPress\EDD\Register\Traits
+ * @package SugarCommerce\EDD\Traits
  */
 trait Request {
 

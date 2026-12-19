@@ -7,16 +7,16 @@
  * Handler expects: it is called with either an Email object or a plain
  * context string, and whatever it returns is what appears in the email.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tests;
+namespace SugarCommerce\EDD\Tests;
 
-use ArrayPress\EDD\Register\EmailTag;
-use ArrayPress\EDD\Register\EmailTags;
-use ArrayPress\EDD\Register\Tests\Doubles\FakeEmail;
+use SugarCommerce\EDD\EmailTag;
+use SugarCommerce\EDD\EmailTags;
+use SugarCommerce\EDD\Tests\Doubles\FakeEmail;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use RuntimeException;

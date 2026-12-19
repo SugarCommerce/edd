@@ -4,7 +4,7 @@
  *
  * Provides commission-related utilities for EDD conditions.
  *
- * @package     ArrayPress\EDD\Register\Conditions\Data
+ * @package     SugarCommerce\EDD\Conditions\Data
  * @copyright   Copyright (c) 2026, ArrayPress Limited
  * @license     GPL-2.0-or-later
  * @since       1.0.0
@@ -13,7 +13,7 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Conditions\Data;
+namespace SugarCommerce\EDD\Conditions\Data;
 
 use SugarCommerce\Conditions\Helpers\DateTime;
 use SugarCommerce\Conditions\Helpers\Parse;
@@ -120,15 +120,15 @@ class Commission {
 		return [
 			[
 				'value' => 'unpaid',
-				'label' => __( 'Unpaid', 'arraypress' ),
+				'label' => __( 'Unpaid', 'sugarcommerce' ),
 			],
 			[
 				'value' => 'paid',
-				'label' => __( 'Paid', 'arraypress' ),
+				'label' => __( 'Paid', 'sugarcommerce' ),
 			],
 			[
 				'value' => 'revoked',
-				'label' => __( 'Revoked', 'arraypress' ),
+				'label' => __( 'Revoked', 'sugarcommerce' ),
 			],
 		];
 	}
@@ -142,11 +142,11 @@ class Commission {
 		return [
 			[
 				'value' => 'percentage',
-				'label' => __( 'Percentage', 'arraypress' ),
+				'label' => __( 'Percentage', 'sugarcommerce' ),
 			],
 			[
 				'value' => 'flat',
-				'label' => __( 'Flat Amount', 'arraypress' ),
+				'label' => __( 'Flat Amount', 'sugarcommerce' ),
 			],
 		];
 	}

@@ -6,7 +6,7 @@
  * Since downloads are a custom post type, this class integrates with WordPress's
  * post column filters while maintaining EDD-specific functionality.
  *
- * @package     ArrayPress\EDD\Register
+ * @package     SugarCommerce\EDD
  * @copyright   Copyright (c) 2024, ArrayPress Limited
  * @license     GPL2+
  * @version     1.0.0
@@ -15,16 +15,16 @@
 
 declare( strict_types=1 );
 
-namespace ArrayPress\EDD\Register\Tables;
+namespace SugarCommerce\EDD\Tables;
 
-use ArrayPress\EDD\Register\Abstracts\Columns;
+use SugarCommerce\EDD\Abstracts\Columns;
 
 /**
  * Class Downloads
  *
  * Manages custom columns for EDD downloads/products in the WordPress admin.
  *
- * @package ArrayPress\EDD\Register
+ * @package SugarCommerce\EDD
  */
 class Downloads extends Columns {
 
