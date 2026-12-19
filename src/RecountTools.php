@@ -1,6 +1,6 @@
 <?php
 /**
- * Recount Tools Registration for Easy Digital Downloads
+ * Tools added to EDD's Tools > Recount Stats
  *
  * @package     SugarCommerce\EDD
  * @copyright   Copyright 2024, ArrayPress Limited
@@ -13,180 +13,110 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\EDD;
 
-use WP_Error;
-
-class RecountTools {
+/**
+ * Class RecountTools
+ *
+ * EDD's Recount Stats box runs a batch class, a step at a time, chosen from
+ * its dropdown. A plugin's tool is one more choice there: its option, the
+ * line describing it, and its class's file loaded when EDD is asked for it.
+ *
+ *     RecountTools::register( [
+ *         'recount-rule-stats' => [
+ *             'class'       => 'My_Plugin_Recount_Rule_Stats', // Extends EDD's batch export.
+ *             'file'        => __DIR__ . '/class-recount-rule-stats.php',
+ *             'label'       => __( 'Recount Rule Stats', 'my-plugin' ),
+ *             'description' => __( 'Recounts the orders each rule applied to.', 'my-plugin' ),
+ *         ],
+ *     ] );
+ *
+ * The class has no namespace: EDD posts its name back from the form, and a
+ * backslash does not survive the trip.
+ */
+final class RecountTools {
 
 	/**
-	 * An associative array of custom recount tools with their configurations.
+	 * The tools, by key.
 	 *
-	 * @var array
+	 * @var array<string, array{class: string, file: string, label: string, description?: string}>
 	 */
-	private array $tools = [];
+	private static array $tools = [];
 
 	/**
-	 * Whether hooks have been initialized.
+	 * Whether the hooks are added.
 	 *
 	 * @var bool
 	 */
-	private bool $hooks_added = false;
+	private static bool $hooked = false;
 
 	/**
-	 * Static storage for callback tools (for class access).
+	 * Add tools to the Recount Stats dropdown.
 	 *
-	 * @var array
+	 * Each tool, by its key: `class` (the batch class), `file` (the full
+	 * path of the file that declares it) and `label` (its choice in the
+	 * dropdown) are required; `description` is shown when it is chosen and
+	 * may hold simple markup.
+	 *
+	 * @param array<string, array<string, string>> $tools The tools, by key.
+	 *
+	 * @return void
 	 */
-	private static array $callback_tools = [];
-
-	/**
-	 * Register recount tools.
-	 *
-	 * @param array $tools An associative array of custom recount tools.
-	 *
-	 * @return WP_Error|true
-	 */
-	public function register( array $tools ) {
-		if ( empty( $tools ) ) {
-			return new WP_Error(
-				'empty_tools',
-				__( 'Tools array cannot be empty.', 'sugarcommerce' )
-			);
-		}
-
-		$validated_tools = [];
-
+	public static function register( array $tools ): void {
 		foreach ( $tools as $key => $tool ) {
-			if ( empty( $key ) ) {
-				return new WP_Error(
-					'invalid_tool_key',
-					__( 'Tool key cannot be empty.', 'sugarcommerce' )
+			if ( '' === (string) $key || empty( $tool['class'] ) || empty( $tool['file'] ) || empty( $tool['label'] ) ) {
+				_doing_it_wrong(
+					__METHOD__,
+					esc_html(
+						sprintf(
+							/* translators: %s: the tool's key, e.g. "recount-rule-stats". */
+							__( 'The recount tool "%s" needs a class, a file and a label.', 'sugarcommerce' ),
+							$key
+						)
+					),
+					'1.0.0'
 				);
+
+				continue;
 			}
 
-			// Check for callback-based tool (new simplified approach)
-			if ( isset( $tool['callback'] ) && isset( $tool['count_callback'] ) ) {
-				if ( ! is_callable( $tool['callback'] ) ) {
-					return new WP_Error(
-						'invalid_callback',
-						/* translators: %s: the tool key. */
-						sprintf( __( 'Tool "%s" callback must be callable.', 'sugarcommerce' ), $key )
-					);
-				}
-
-				if ( ! is_callable( $tool['count_callback'] ) ) {
-					return new WP_Error(
-						'invalid_count_callback',
-						/* translators: %s: the tool key. */
-						sprintf( __( 'Tool "%s" count_callback must be callable.', 'sugarcommerce' ), $key )
-					);
-				}
-
-				$validated_tool = [
-					'type'           => 'callback',
-					'callback'       => $tool['callback'],
-					'count_callback' => $tool['count_callback'],
-					'label'          => $tool['label'] ?? ucwords( str_replace( '-', ' ', $key ) ),
-					'batch_size'     => $tool['batch_size'] ?? 20,
-				];
-
-				// Store in static array for class access
-				self::$callback_tools[ $key ] = $validated_tool;
-			} elseif ( isset( $tool['class'] ) && isset( $tool['file'] ) ) {
-				// Class-based tool (the original approach).
-				if ( empty( $tool['class'] ) ) {
-					return new WP_Error(
-						'missing_tool_class',
-						/* translators: %s: the tool key. */
-						sprintf( __( 'Tool "%s" must have a class.', 'sugarcommerce' ), $key )
-					);
-				}
-
-				if ( empty( $tool['file'] ) ) {
-					return new WP_Error(
-						'missing_tool_file',
-						/* translators: %s: the tool key. */
-						sprintf( __( 'Tool "%s" must have a file path.', 'sugarcommerce' ), $key )
-					);
-				}
-
-				$validated_tool = [
-					'type'  => 'class',
-					'class' => $tool['class'],
-					'file'  => $tool['file'],
-					'label' => $tool['label'] ?? ucwords( str_replace( '-', ' ', $key ) ),
-				];
-			} else {
-				return new WP_Error(
-					'invalid_tool_config',
-					/* translators: %s: the tool key. */
-					sprintf( __( 'Tool "%s" must have either (callback + count_callback) or (class + file).', 'sugarcommerce' ), $key )
-				);
-			}
-
-			if ( isset( $tool['description'] ) ) {
-				$validated_tool['description'] = $tool['description'];
-			}
-
-			$validated_tools[ $key ] = $validated_tool;
+			self::$tools[ (string) $key ] = array_intersect_key( $tool, array_flip( [ 'class', 'file', 'label', 'description' ] ) );
 		}
 
-		$this->tools = array_merge( $this->tools, $validated_tools );
+		if ( [] !== self::$tools && ! self::$hooked ) {
+			self::$hooked = true;
 
-		// Add hooks after tools are registered (if not already added).
-		$this->maybe_add_hooks();
-
-		return true;
+			add_action( 'edd_recount_tool_options', [ self::class, 'render_options' ] );
+			add_action( 'edd_recount_tool_descriptions', [ self::class, 'render_descriptions' ] );
+			add_action( 'edd_batch_export_class_include', [ self::class, 'load' ] );
+		}
 	}
 
 	/**
-	 * Add hooks if not already added.
+	 * Each tool's choice in the dropdown, marked up as EDD marks its own:
+	 * the key in data-type, the class as the value.
 	 *
 	 * @return void
 	 */
-	private function maybe_add_hooks(): void {
-		if ( $this->hooks_added ) {
-			return;
-		}
-
-		add_action( 'edd_recount_tool_options', [ $this, 'add_recount_tool_options' ] );
-		add_action( 'edd_recount_tool_descriptions', [ $this, 'add_recount_tool_descriptions' ] );
-		add_action( 'edd_batch_export_class_include', [ $this, 'include_batch_processor' ] );
-
-		// Include the generic callback processor class.
-		$this->include_callback_processor_class();
-
-		$this->hooks_added = true;
-	}
-
-	/**
-	 * Add custom recount tool options.
-	 *
-	 * @return void
-	 */
-	public function add_recount_tool_options(): void {
-		foreach ( $this->tools as $key => $tool ) {
-			$class_name = $tool['type'] === 'callback' ? 'EDD_Batch_Callback_Processor' : $tool['class'];
-
+	public static function render_options(): void {
+		foreach ( self::$tools as $key => $tool ) {
 			printf(
-				'<option data-type="%s" value="%s" data-tool-key="%s">%s</option>',
+				'<option data-type="%1$s" value="%2$s">%3$s</option>',
 				esc_attr( $key ),
-				esc_attr( $class_name ),
-				esc_attr( $key ),
+				esc_attr( $tool['class'] ),
 				esc_html( $tool['label'] )
 			);
 		}
 	}
 
 	/**
-	 * Add custom recount tool descriptions.
+	 * Each tool's description, which EDD shows when its choice is made.
 	 *
 	 * @return void
 	 */
-	public function add_recount_tool_descriptions(): void {
-		foreach ( $this->tools as $key => $tool ) {
-			if ( isset( $tool['description'] ) ) {
+	public static function render_descriptions(): void {
+		foreach ( self::$tools as $key => $tool ) {
+			if ( ! empty( $tool['description'] ) ) {
 				printf(
-					'<span id="%s">%s</span>',
+					'<span id="%1$s">%2$s</span>',
 					esc_attr( $key ),
 					wp_kses_post( $tool['description'] )
 				);
@@ -195,55 +125,29 @@ class RecountTools {
 	}
 
 	/**
-	 * Include custom batch processing classes.
+	 * Load a tool's class when EDD is asked to run it.
 	 *
-	 * @param string $class_name The class being requested to run for the batch export.
+	 * @param mixed $class_name The class EDD was asked for.
 	 *
 	 * @return void
 	 */
-	public function include_batch_processor( string $class_name ): void {
-		// Handle callback-based tools
-		if ( $class_name === 'EDD_Batch_Callback_Processor' ) {
-			// Already included in maybe_add_hooks()
-			return;
-		}
+	public static function load( $class_name ): void {
+		foreach ( self::$tools as $tool ) {
+			if ( $tool['class'] === $class_name && file_exists( $tool['file'] ) ) {
+				require_once $tool['file'];
 
-		// Handle class-based tools
-		foreach ( $this->tools as $tool ) {
-			if ( $tool['type'] === 'class' && $class_name === $tool['class'] && ! empty( $tool['file'] ) ) {
-				if ( file_exists( $tool['file'] ) ) {
-					require_once $tool['file'];
-				}
-				break;
+				return;
 			}
 		}
 	}
 
 	/**
-	 * Include the generic callback processor class.
+	 * Forget every tool (for tests).
 	 *
 	 * @return void
 	 */
-	private function include_callback_processor_class(): void {
-		if ( class_exists( 'EDD_Batch_Callback_Processor' ) ) {
-			return;
-		}
-
-		if ( ! class_exists( 'EDD_Batch_Export' ) ) {
-			return;
-		}
-
-		require_once __DIR__ . '/CallbackProcessor.php';
-	}
-
-	/**
-	 * Get callback tool configuration.
-	 *
-	 * @param string $key The tool key.
-	 *
-	 * @return array|null The tool configuration or null if not found.
-	 */
-	public static function get_callback_tool( string $key ): ?array {
-		return self::$callback_tools[ $key ] ?? null;
+	public static function reset(): void {
+		self::$tools  = [];
+		self::$hooked = false;
 	}
 }

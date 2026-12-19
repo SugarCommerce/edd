@@ -96,28 +96,6 @@ namespace {
 		}
 	}
 
-	if ( ! function_exists( 'wp_get_current_user' ) ) {
-		function wp_get_current_user() {
-			return (object) [
-				'ID'         => 7,
-				'user_login' => 'owner',
-			];
-		}
-	}
-
-	if ( ! function_exists( 'get_current_user_id' ) ) {
-		function get_current_user_id(): int {
-			return 7;
-		}
-	}
-
-	if ( ! function_exists( 'edd_add_note' ) ) {
-		function edd_add_note( $args = [] ) {
-			$GLOBALS['sugarcommerce_edd_notes'][] = $args;
-
-			return 1;
-		}
-	}
 }
 
 namespace SugarCommerce\EDD\Tests\Doubles\Abilities {

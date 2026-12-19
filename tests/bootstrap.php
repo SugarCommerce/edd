@@ -452,6 +452,32 @@ if ( ! function_exists( 'edd_add_email_tag' ) ) {
 	}
 }
 
+if ( ! function_exists( 'edd_get_non_setting_types' ) ) {
+	/**
+	 * EDD's field types that store nothing, or the list a test set.
+	 *
+	 * @return string[]
+	 */
+	function edd_get_non_setting_types(): array {
+		return $GLOBALS['sugarcommerce_edd_non_setting_types'] ?? [ 'header', 'descriptive_text', 'hook' ];
+	}
+}
+
+if ( ! function_exists( 'edd_get_customer_meta' ) ) {
+	/**
+	 * A customer's meta, from $GLOBALS['sugarcommerce_edd_customer_meta'][ $customer_id ][ $key ].
+	 *
+	 * @param int    $customer_id The customer's id.
+	 * @param string $key         The meta key.
+	 * @param bool   $single      Unused: one value is returned.
+	 *
+	 * @return mixed
+	 */
+	function edd_get_customer_meta( $customer_id, $key = '', $single = false ) {
+		return $GLOBALS['sugarcommerce_edd_customer_meta'][ $customer_id ][ $key ] ?? '';
+	}
+}
+
 /*
  * EDD's emails table and email registry, for Emails: rows are kept by email id
  * in $GLOBALS['sugarcommerce_edd_emails'], and the registry hands out the

@@ -2,9 +2,6 @@
 /**
  * Customers Class
  *
- * Handles custom column registration for Easy Digital Downloads customers.
- * Integrates with EDD's customer table filters and provides customer-specific functionality.
- *
  * @package     SugarCommerce\EDD
  * @copyright   Copyright (c) 2024, ArrayPress Limited
  * @license     GPL2+
@@ -16,14 +13,31 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\EDD\Tables;
 
+use Exception;
 use SugarCommerce\EDD\Abstracts\Columns;
 
 /**
- * Class Customers
+ * Custom columns on EDD's Customers list.
  *
- * Manages custom columns for EDD customers in the WordPress admin.
+ *     Customers::register( [
+ *         'keys' => [
+ *             'label'            => __( 'Keys', 'my-plugin' ),
+ *             'position'         => 'after:spent',
+ *             'display_callback' => [ Columns::class, 'keys' ],
+ *         ],
+ *     ] );
  *
- * @package SugarCommerce\EDD
+ * EDD's own columns are name, email, order_count, spent and date_created. A
+ * display_callback is given the customer id, or the meta value and the
+ * customer id when the column names a meta_key (read with
+ * edd_get_customer_meta()).
+ *
+ * The columns go on the Customers list only. EDD's Emails and Physical
+ * addresses lists, on the same page, read their headers through the same
+ * filter, but their rows are email addresses and addresses, not customers.
+ *
+ * EDD's customers list cannot sort by a column it does not know, so
+ * `sortable` has no effect here.
  */
 class Customers extends Columns {
 
@@ -35,84 +49,150 @@ class Customers extends Columns {
 	protected const string OBJECT_TYPE = 'edd_customer';
 
 	/**
-	 * Load the necessary hooks for custom columns.
+	 * The start of the filter EDD draws each cell of a column through.
 	 *
-	 * Registers EDD hooks for adding, sorting, and displaying custom customer columns.
-	 *
-	 * @return void
+	 * @var string
 	 */
-	protected function load_hooks(): void {
-		add_filter( 'edd_report_customer_columns', [ $this, 'register_columns' ] );
-		$this->register_dynamic_column_filters();
-	}
+	private const string CELL_FILTER = 'edd_customers_column_';
 
 	/**
-	 * Register dynamic filters for each custom column.
+	 * The columns whose cell filter is attached.
 	 *
-	 * EDD uses individual filters per column (edd_customers_column_{column_name})
-	 * rather than a unified rendering hook, so we need to register a filter for each.
-	 *
-	 * @return void
+	 * @var array<string, true>
 	 */
-	protected function register_dynamic_column_filters(): void {
-		$custom_columns = self::get_columns( $this->object_type );
+	private static array $cells = [];
 
-		foreach ( $custom_columns as $column_name => $column_config ) {
-			add_filter( "edd_customers_column_{$column_name}", function ( $value, $customer_id ) use ( $column_name ) {
-				return $this->render_column_content( (string) $value, (string) $column_name, (int) $customer_id );
-			}, 10, 2 );
+	/**
+	 * Add columns to the Customers list.
+	 *
+	 * @param array    $columns Column key => configuration.
+	 * @param string[] $remove  Optional. EDD's own column keys to take off.
+	 *
+	 * @return self|null Null when a column key is not a non-empty string (logged to EDD's debug log).
+	 */
+	public static function register( array $columns, array $remove = [] ): ?self {
+		try {
+			return new self( $columns, $remove );
+		} catch ( Exception $e ) {
+			edd_debug_log( 'Customer columns: ' . $e->getMessage(), true );
+
+			return null;
 		}
 	}
 
 	/**
-	 * Check if we are on the correct screen for custom columns.
+	 * Add columns, and attach each one's cell filter.
 	 *
-	 * @return bool True if on the customers screen, false otherwise.
+	 * EDD draws each column's cells through a filter of the column's own,
+	 * so every registration attaches the filters for its columns, not just
+	 * the first one.
+	 *
+	 * @param array $columns Column key => configuration.
+	 *
+	 * @return void
+	 * @throws Exception If a column key is not a non-empty string.
 	 */
+	#[\Override]
+	public function add_columns( array $columns ): void {
+		parent::add_columns( $columns );
+
+		foreach ( array_keys( $columns ) as $column_name ) {
+			$column_name = (string) $column_name;
+
+			if ( isset( self::$cells[ $column_name ] ) ) {
+				continue;
+			}
+
+			self::$cells[ $column_name ] = true;
+
+			add_filter(
+				self::CELL_FILTER . $column_name,
+				fn( $value, $customer_id ) => $this->render_column_content( (string) $value, $column_name, $customer_id ),
+				10,
+				2
+			);
+		}
+	}
+
 	/**
-	 * One meta value for this object type.
+	 * Draw one cell of a custom column.
 	 *
-	 * The only thing that differed between the copies of the renderer this
-	 * replaced, which now lives in the base class.
+	 * @param string $value       What EDD put in the cell: nothing, for a column of its own.
+	 * @param string $column_name The column's key.
+	 * @param mixed  $object_id   The customer id.
 	 *
-	 * @param int|string|object $object_id The object, or its id.
-	 * @param string            $meta_key  The key.
+	 * @return string
+	 */
+	#[\Override]
+	public function render_column_content( string $value, string $column_name, $object_id ): string {
+		$column = $this->get_column_by_name( $column_name );
+
+		if ( ! $column || ! self::is_customers_list() ) {
+			return $value;
+		}
+
+		return $this->render_custom_column_content( (int) $object_id, $column );
+	}
+
+	/**
+	 * Add the columns to the headers, on the Customers list only.
+	 *
+	 * @param array $columns EDD's columns.
+	 *
+	 * @return array
+	 */
+	#[\Override]
+	public function register_columns( array $columns ): array {
+		return self::is_customers_list() ? parent::register_columns( $columns ) : $columns;
+	}
+
+	/**
+	 * Attach the header filter; each column's cell filter is attached as it is added.
+	 *
+	 * @return void
+	 */
+	#[\Override]
+	protected function load_hooks(): void {
+		add_filter( 'edd_report_customer_columns', [ $this, 'register_columns' ] );
+	}
+
+	/**
+	 * One meta value for a customer.
+	 *
+	 * @param int|string $object_id The customer id.
+	 * @param string     $meta_key  The key.
 	 *
 	 * @return mixed
 	 */
+	#[\Override]
 	protected function get_meta( $object_id, string $meta_key ) {
-		return edd_get_customer_meta( $object_id->id, $meta_key, true );
-	}
-
-	protected function is_screen(): bool {
-		$screen = get_current_screen();
-
-		return $screen && $screen->id === 'download_page_edd-customers';
+		return edd_get_customer_meta( (int) $object_id, $meta_key, true );
 	}
 
 	/**
-	 * Render the custom column content.
+	 * Whether the screen being drawn is the Customers list.
 	 *
-	 * @param string $value       The current value of the column.
-	 * @param string $column_name The name/key of the current column.
-	 * @param mixed  $object      The customer ID.
-	 *
-	 * @return string The rendered column content.
+	 * @return bool
 	 */
-	public function render_column_content( string $value, string $column_name, $object ): string {
-		$customer_id = is_numeric( $object ) ? (int) $object : $object->id;
-		$column      = $this->get_column_by_name( $column_name, $this->object_type );
+	#[\Override]
+	protected function is_screen(): bool {
+		$screen = get_current_screen();
 
-		if ( ! $column ) {
-			return $value;
-		}
+		return $screen && 'download_page_edd-customers' === $screen->id && self::is_customers_list();
+	}
 
-		$customer = edd_get_customer( $customer_id );
+	/**
+	 * Whether the list on the customers page is the Customers one.
+	 *
+	 * EDD picks the list from `page_type`, and shows Customers when it is
+	 * missing.
+	 *
+	 * @return bool
+	 */
+	private static function is_customers_list(): bool {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- which list is shown; nothing is saved.
+		$list = isset( $_GET['page_type'] ) ? sanitize_key( wp_unslash( $_GET['page_type'] ) ) : 'customers';
 
-		if ( ! $customer ) {
-			return $value;
-		}
-
-		return $this->render_custom_column_content( $customer, $column );
+		return 'customers' === $list;
 	}
 }

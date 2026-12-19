@@ -137,7 +137,7 @@ final class SettingsTest extends TestCase {
 	public function test_a_listed_field_is_keyed_by_its_id(): void {
 		Settings::register( 'misc', 'mine', 'Mine', [ [ 'id' => 'listed', 'type' => 'text' ] ] );
 
-		$this->assertSame( [ 'listed' ], array_keys( Settings::get( 'misc', 'mine' )->get_fields() ) );
+		$this->assertSame( [ 'listed' ], array_keys( $this->filter( 'edd_settings_misc', [] )['mine'] ) );
 	}
 
 	/**
@@ -160,7 +160,7 @@ final class SettingsTest extends TestCase {
 		$second = Settings::register( 'emails', 'contact_form', '', [ 'cf_more' => [ 'type' => 'text' ] ] );
 
 		$this->assertSame( $first, $second );
-		$this->assertArrayHasKey( 'cf_more', $first->get_fields() );
+		$this->assertContains( 'cf_more', Settings::keys( 'emails', 'contact_form' ) );
 		$this->assertCount( 1, sugarcommerce_edd_hooked( 'edd_settings_emails' ), 'Hooked once.' );
 		$this->assertSame( [ 'contact_form' => 'Contact Form' ], $this->filter( 'edd_settings_sections_emails', [] ), 'An empty label keeps the name.' );
 	}
@@ -180,6 +180,21 @@ final class SettingsTest extends TestCase {
 	}
 
 	/**
+	 * Which fields store nothing is EDD's list, read as it stands.
+	 */
+	public function test_keys_follow_edds_list_of_types_that_store_nothing(): void {
+		Settings::register( 'misc', 'other', 'Other', [ 'o_one' => [ 'type' => 'text' ], 'o_raw' => [ 'type' => 'raw_html' ] ] );
+
+		$GLOBALS['sugarcommerce_edd_non_setting_types'] = [ 'raw_html' ];
+
+		try {
+			$this->assertSame( [ 'o_one' ], Settings::keys( 'misc', 'other' ) );
+		} finally {
+			unset( $GLOBALS['sugarcommerce_edd_non_setting_types'] );
+		}
+	}
+
+	/**
 	 * Missing ids and bad callbacks are refused.
 	 */
 	public function test_bad_input_is_refused(): void {
@@ -189,7 +204,7 @@ final class SettingsTest extends TestCase {
 		$this->assertSame( 'invalid_settings_field_sanitize', Settings::register( 'misc', 'x', 'X', [ 'a' => [ 'sanitize' => 'no_such_function' ] ] )->get_error_code() );
 		$this->assertSame( 'invalid_settings_sanitize', Settings::register( 'misc', 'x', 'X', [], [ 'sanitize' => 'no_such_function' ] )->get_error_code() );
 		$this->assertInstanceOf( WP_Error::class, Settings::register( 'misc', '!!', 'X', [] ) );
-		$this->assertNull( Settings::get( 'misc', 'x' ), 'A refused section is not registered.' );
+		$this->assertSame( [], sugarcommerce_edd_hooked( 'edd_settings_misc' ), 'A refused section is not registered.' );
 	}
 
 	/**

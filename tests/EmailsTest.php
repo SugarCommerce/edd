@@ -172,12 +172,12 @@ final class EmailsTest extends TestCase {
 		$this->assertSame( 1, $template->installs );
 	}
 
-	public function test_ensure_installed_installs_once(): void {
+	public function test_a_row_is_installed_once_however_often_it_is_asked(): void {
 		$template = $this->template( 'note' );
 
-		Emails::ensure_installed( 'note' );
-		Emails::ensure_installed( 'note' );
-		Emails::ensure_installed( '' );
+		Emails::should_send( false, $this->type( 'note' ) );
+		Emails::should_send( false, $this->type( 'note' ) );
+		Emails::should_send( false );
 
 		$this->assertSame( 1, $template->installs );
 	}

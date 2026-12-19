@@ -68,10 +68,6 @@ use SugarCommerce\EDD\Abilities\WriteAbility;
  *     output       The answer's properties, or a whole schema (one with a `type`).
  *     execute      fn( array $input ): array|WP_Error -- does it.
  *     capability   What the user needs; the set's `capability` by default.
- *     annotations  Annotations over the kind's.
- *     note         fn( array $input, array $answer ): ?array{0: int, 1: string} --
- *                  for a write, the order or customer it changed, `[ id, 'order' ]`:
- *                  EDD notes there that an assistant changed it, and as whom.
  *     meta         More of the ability's meta, such as `cli` for sugarcommerce/cli.
  *
  * Definitions are read when EDD asks for its list, after translations load,
@@ -194,24 +190,14 @@ final class Abilities {
 
 		foreach ( $abilities as $slug => $definition ) {
 			if ( is_array( $definition ) && '' !== (string) $slug ) {
-				$definitions[ (string) $slug ] = $definition + [ 'capability' => $set['capability'] ];
+				$definition['capability']      = (string) ( $definition['capability'] ?? '' ) ?: $set['capability'];
+				$definitions[ (string) $slug ] = $definition;
 			}
 		}
 
 		self::$definitions[ $id ] = $definitions;
 
 		return $definitions;
-	}
-
-	/**
-	 * The full names of a set's abilities: `edd/{slug}`.
-	 *
-	 * @param string $id The set's id.
-	 *
-	 * @return string[]
-	 */
-	public static function names( string $id ): array {
-		return array_map( static fn ( $slug ): string => 'edd/' . $slug, array_keys( self::definitions( $id ) ) );
 	}
 
 	/**
@@ -254,6 +240,7 @@ final class Abilities {
 	public static function reset(): void {
 		self::$sets        = [];
 		self::$definitions = [];
+		self::$hooked      = false;
 	}
 
 	/**

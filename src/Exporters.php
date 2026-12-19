@@ -1,6 +1,6 @@
 <?php
 /**
- * Batch Exporters Registry for Easy Digital Downloads
+ * CSV exports on EDD's Reports > Export, through EDD's export registry
  *
  * @package     SugarCommerce\EDD
  * @copyright   Copyright 2024, ArrayPress Limited
@@ -13,562 +13,299 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\EDD;
 
-use WP_Error;
+use EDD\HTML\CountrySelect;
+use EDD\HTML\DiscountSelect;
+use EDD\HTML\FromTo;
+use EDD\HTML\ProductSelect;
+use EDD\HTML\RegionSelect;
+use EDD\HTML\Select;
 
 /**
  * Class Exporters
  *
- * Handles registration of custom batch export classes with optional metabox forms
- * for Easy Digital Downloads export system.
+ * EDD lists its CSV exports from a registry: each one has a label, the class
+ * that writes the file, and the file that declares that class. This hands a
+ * plugin's exports to that registry when EDD builds it, and draws each one's
+ * form from a short list of fields, with EDD's own controls:
+ *
+ *     Exporters::register( [
+ *         'my-rules' => [
+ *             'label'       => __( 'Rules', 'my-plugin' ), // EDD heads the box "Export Rules".
+ *             'class'       => RulesExport::class,
+ *             'file'        => 'src/Exports/RulesExport.php',
+ *             'description' => __( 'Download a CSV of every rule.', 'my-plugin' ),
+ *             'fields'      => [
+ *                 [
+ *                     'type'   => 'date',
+ *                     'name'   => 'my-rules-export', // The export reads my-rules-export-start and -end.
+ *                     'legend' => __( 'Rules added between', 'my-plugin' ),
+ *                 ],
+ *             ],
+ *         ],
+ *     ], MY_PLUGIN_DIR );
+ *
+ * EDD fills in what is left out (priority 60, a "Generate CSV" button) and
+ * turns away an export with no label or class, or whose file is missing.
+ * What it turns away is written to EDD's debug log.
  */
-class Exporters {
+final class Exporters {
 
-    /**
-     * An associative array of batch exports with their configurations.
-     *
-     * @var array
-     */
-    private array $exports = [];
+	/**
+	 * The EDD control each field type is drawn with.
+	 *
+	 * @var array<string, class-string>
+	 */
+	private const TYPES = [
+		'date'           => FromTo::class,
+		'select'         => Select::class,
+		'order_statuses' => Select::class,
+		'product'        => ProductSelect::class,
+		'discount'       => DiscountSelect::class,
+		'country'        => CountrySelect::class,
+		'region'         => RegionSelect::class,
+	];
 
-    /**
-     * The base path for export files.
-     *
-     * @var string|null
-     */
-    private ?string $base_path;
+	/**
+	 * The exports, by id: what EDD's registry is given, and the form's fields.
+	 *
+	 * @var array<string, array{args: array<string, mixed>, fields: array<int, array<string, mixed>>}>
+	 */
+	private static array $exports = [];
 
-    /**
-     * Constructor.
-     *
-     * @param string|null $base_path Optional base path for export files.
-     */
-    public function __construct( ?string $base_path = null ) {
-        $this->base_path = $base_path;
-    }
+	/**
+	 * Whether the hooks are added.
+	 *
+	 * @var bool
+	 */
+	private static bool $hooked = false;
 
-    /**
-     * Register batch exporters.
-     *
-     * @param array $exports An associative array of batch exports.
-     *
-     * @return WP_Error|true WP_Error on failure, true on success.
-     */
-    public function register( array $exports ) {
-        if ( empty( $exports ) ) {
-            return new WP_Error(
-                    'empty_exports',
-                    __( 'Exports array cannot be empty.', 'sugarcommerce' )
-            );
-        }
+	/**
+	 * Add exports to Reports > Export.
+	 *
+	 * Each export, by its id:
+	 *
+	 *   - `label`       What it exports; EDD heads its box "Export {label}". Required.
+	 *   - `class`       The class that writes the CSV. Required.
+	 *   - `file`        The file that declares the class, relative to $base_path
+	 *                   (a full path when $base_path is ''). Left out, the class
+	 *                   must already be loaded.
+	 *   - `description` The line under the heading.
+	 *   - `fields`      The form's fields (see below).
+	 *   - `priority`    Where the box goes among the others; lower comes first.
+	 *   - `button`      The button's text.
+	 *   - `view`        A file EDD includes at the top of the form, or the name
+	 *                   of one of EDD's own export forms.
+	 *
+	 * Each field has a `type`, a `name` the export reads from the request,
+	 * and a `label` for screen readers. Anything else is handed to EDD's
+	 * control as it is: `id`, `options`, `selected`, `placeholder`, `chosen`…
+	 *
+	 *   - `date`           A from and to date. The export reads `{name}-start` and
+	 *                      `{name}-end`; `legend` names the pair for screen readers.
+	 *   - `select`         Your `options`, with no "All" or "None" choice and no
+	 *                      search box unless the field asks for them.
+	 *   - `order_statuses` EDD's order statuses, after "All Statuses". Name `status`.
+	 *   - `product`        EDD's product search. Name `product`.
+	 *   - `discount`       EDD's discount codes. Name `discount`.
+	 *   - `country`        EDD's countries. Name `country`.
+	 *   - `region`         The regions of the country chosen beside it. Name `region`.
+	 *
+	 * An export registered again under the same id replaces the first.
+	 *
+	 * @param array<string, array<string, mixed>> $exports   The exports, by id.
+	 * @param string                              $base_path The folder each `file` is in. Default '': each is a full path.
+	 *
+	 * @return void
+	 */
+	public static function register( array $exports, string $base_path = '' ): void {
+		foreach ( $exports as $id => $export ) {
+			$args = array_intersect_key( (array) $export, array_flip( [ 'label', 'class', 'description', 'priority', 'button', 'view' ] ) );
 
-        $validated_exports = [];
+			if ( ! empty( $export['file'] ) ) {
+				$args['class_path'] = '' === $base_path ? (string) $export['file'] : trailingslashit( $base_path ) . $export['file'];
+			}
 
-        foreach ( $exports as $key => $export ) {
-            if ( empty( $key ) ) {
-                return new WP_Error(
-                        'invalid_export_key',
-                        __( 'Export key cannot be empty.', 'sugarcommerce' )
-                );
-            }
+			self::$exports[ (string) $id ] = [
+				'args'   => $args,
+				'fields' => is_array( $export['fields'] ?? null ) ? $export['fields'] : [],
+			];
+		}
 
-            if ( empty( $export['class'] ) ) {
-                return new WP_Error(
-                        'missing_export_class',
-                        /* translators: %s: the export key, e.g. "discounted-orders". */
-                        sprintf( __( 'Export "%s" must have a class.', 'sugarcommerce' ), $key )
-                );
-            }
+		if ( ! self::$hooked ) {
+			self::$hooked = true;
 
-            if ( empty( $export['file'] ) ) {
-                return new WP_Error(
-                        'missing_export_file',
-                        /* translators: %s: the export key, e.g. "discounted-orders". */
-                        sprintf( __( 'Export "%s" must have a file path.', 'sugarcommerce' ), $key )
-                );
-            }
+			add_action( 'edd_export_init', [ self::class, 'register_with_edd' ] );
+			add_action( 'edd_export_form', [ self::class, 'render_fields' ] );
+		}
+	}
 
-            // Verify export class file exists.
-            $file = $this->get_full_file_path( $export['file'] );
-            if ( ! file_exists( $file ) ) {
-                return new WP_Error(
-                        'export_file_not_found',
-                        /* translators: %s: the resolved path that was looked for. */
-                        sprintf( __( 'Export file not found: %s', 'sugarcommerce' ), $file )
-                );
-            }
+	/**
+	 * Hand the exports to EDD's registry, when EDD builds it.
+	 *
+	 * EDD may build it more than once in a request, and keeps the first of
+	 * each: an export it already has is left as it is.
+	 *
+	 * @param \EDD\Admin\Exports\Registry $registry EDD's export registry.
+	 *
+	 * @return void
+	 */
+	public static function register_with_edd( $registry ): void {
+		foreach ( self::$exports as $id => $export ) {
+			$id = (string) $id;
 
-            $validated_export = [
-				'id'          => $key,
-				'class'       => $export['class'],
-				'file'        => $export['file'],
-				'title'       => $export['title'] ?? ucwords( str_replace( '-', ' ', $key ) ),
-				'label'       => $export['label'] ?? ucwords( str_replace( '-', ' ', $key ) ),
-				'description' => $export['description'] ?? '',
-				'priority'    => $export['priority'] ?? 60,
-				'button'      => $export['button'] ?? __( 'Generate CSV', 'sugarcommerce' ),
-            ];
+			if ( $registry->offsetExists( $id ) ) {
+				continue;
+			}
 
-            // Optional metabox fields.
-            if ( isset( $export['fields'] ) && is_array( $export['fields'] ) ) {
-                $validated_export['fields'] = $export['fields'];
-            }
+			try {
+				$registry->register_exporter( $id, $export['args'] );
+			} catch ( \Exception $e ) {
+				edd_debug_log( sprintf( '[sugarcommerce/edd] The "%s" export was not added: %s', $id, $e->getMessage() ), true );
+			}
+		}
+	}
 
-            $validated_exports[ $key ] = $validated_export;
-        }
+	/**
+	 * Draw an export's fields, inside the form EDD prints for it.
+	 *
+	 * @param mixed $exporter_id The export's id.
+	 *
+	 * @return void
+	 */
+	public static function render_fields( $exporter_id ): void {
+		foreach ( self::$exports[ (string) $exporter_id ]['fields'] ?? [] as $field ) {
+			self::render_field( (array) $field );
+		}
+	}
 
-        $this->exports = array_merge( $this->exports, $validated_exports );
+	/**
+	 * Forget every export (for tests).
+	 *
+	 * @return void
+	 */
+	public static function reset(): void {
+		self::$exports = [];
+		self::$hooked  = false;
+	}
 
-        return true;
-    }
+	/**
+	 * Draw one field with its EDD control.
+	 *
+	 * @param array<string, mixed> $field The field.
+	 *
+	 * @return void
+	 */
+	private static function render_field( array $field ): void {
+		$type = (string) ( $field['type'] ?? '' );
 
-    /**
-     * Initialize the batch exporters registration.
-     *
-     * Sets up WordPress hooks for handling export registration and field rendering.
-     *
-     * @return void
-     */
-    public function init(): void {
-        if ( empty( $this->exports ) ) {
-            return;
-        }
+		if ( ! isset( self::TYPES[ $type ] ) ) {
+			_doing_it_wrong(
+				__METHOD__,
+				esc_html(
+					sprintf(
+						/* translators: 1: the field's type, 2: the types there are. */
+						__( 'An export field\'s type is "%1$s"; it can be %2$s.', 'sugarcommerce' ),
+						$type,
+						implode( ', ', array_keys( self::TYPES ) )
+					)
+				),
+				'1.0.0'
+			);
 
-        add_action( 'edd_export_init', [ $this, 'register_exporters' ] );
-        add_action( 'edd_export_form', [ $this, 'render_fields' ], 10, 2 );
-    }
+			return;
+		}
 
-    /**
-     * Register exporters with the EDD Registry.
-     *
-     * Called by EDD during export initialization to register all exporters
-     * with the central registry system.
-     *
-     * @param \EDD\Admin\Exports\Registry $registry The EDD export registry instance.
-     *
-     * @return void
-     */
-    public function register_exporters( $registry ): void {
-        foreach ( $this->exports as $key => $export ) {
-            try {
-                $registry->register_exporter( $key, [
-					'label'       => $export['label'] ?? $export['title'],
-					'description' => $export['description'] ?? '',
-					'class'       => $export['class'],
-					'class_path'  => $this->get_full_file_path( $export['file'] ),
-					'priority'    => $export['priority'] ?? 60,
-					'button'      => $export['button'] ?? __( 'Generate CSV', 'sugarcommerce' ),
-                ] );
-            } catch ( \Exception $e ) {
-                if ( function_exists( 'edd_debug_log' ) ) {
-                    edd_debug_log( sprintf( '[EDD Batch Exporters] Failed to register exporter "%s": %s', $key, $e->getMessage() ), true );
-                }
-            }
-        }
-    }
+		if ( 'date' === $type ) {
+			$control = new FromTo(
+				[
+					'id'     => (string) ( $field['name'] ?? '' ),
+					'legend' => (string) ( $field['legend'] ?? '' ),
+				]
+			);
 
-    /**
-     * Render custom fields for an exporter.
-     *
-     * Called via the edd_export_form action to render any custom fields
-     * defined for the exporter.
-     *
-     * @param string $exporter_id The ID of the exporter being rendered.
-     * @param array  $exporter    The exporter configuration array.
-     *
-     * @return void
-     */
-    public function render_fields( string $exporter_id, array $exporter ): void {
-        if ( isset( $this->exports[ $exporter_id ]['fields'] ) && is_array( $this->exports[ $exporter_id ]['fields'] ) ) {
-            foreach ( $this->exports[ $exporter_id ]['fields'] as $field ) {
-                $this->render_field( $field );
-            }
-        }
-    }
+			self::print_edd_html( $control->get() );
 
-    /**
-     * Render a single form field.
-     *
-     * Renders different types of form fields based on the field type.
-     * Supports select, customer, product, user, category, discount,
-     * country, region, date, and other field types.
-     *
-     * @param array $field Field configuration array containing type, id, name, etc.
-     *
-     * @return void
-     */
-    private function render_field( array $field ): void {
-        $field = wp_parse_args( $field, [
-			'type'  => '',
-			'id'    => '',
-			'name'  => '',
-			'label' => '',
-			'class' => '',
-			'desc'  => '',
-        ] );
+			return;
+		}
 
-        if ( ! empty( $field['label'] ) ) {
-            echo '<label for="' . esc_attr( $field['id'] ) . '" class="screen-reader-text">' . esc_html( $field['label'] ) . '</label>';
-        }
+		$args  = array_merge( self::defaults( $type ), $field );
+		$label = (string) ( $args['label'] ?? '' );
 
-        switch ( strtolower( $field['type'] ) ) {
-            case 'select':
-                $this->render_select_field( $field );
-                break;
-            case 'customer':
-                $this->render_customer_field( $field );
-                break;
-            case 'product':
-                $this->render_product_field( $field );
-                break;
-            case 'user':
-                $this->render_user_field( $field );
-                break;
-            case 'category':
-                $this->render_category_field( $field );
-                break;
-            case 'discount':
-                $this->render_discount_field( $field );
-                break;
-            case 'country':
-                $this->render_country_field( $field );
-                break;
-            case 'region':
-                $this->render_region_field( $field );
-                break;
-            case 'order_statuses':
-                $this->render_order_statuses_field( $field );
-                break;
-            case 'date':
-                $this->render_date_field( $field );
-                break;
-            case 'month_year':
-                $this->render_month_year_field( $field );
-                break;
-            case 'separator':
-                $this->render_separator( $field );
-                break;
-            default:
-                if ( method_exists( EDD()->html, $field['type'] ) ) {
-                    $this->print_edd_html( call_user_func( [ EDD()->html, $field['type'] ], $field ) );
-                }
-                break;
-        }
-    }
+		unset( $args['type'], $args['label'] );
 
-    /**
-     * Print a control built by EDD's HTML helper (EDD()->html).
-     *
-     * EDD's builder escapes every value and attribute it puts in the
-     * markup, the same as when EDD prints its own export forms. Escaping the
-     * result again would not make it safer: esc_html() would print the tags,
-     * and wp_kses_post() would strip the <select> and <input> elements that
-     * are the whole point. So it is printed as EDD returned it, from this one
-     * place.
-     *
-     * @param mixed $html Markup from an EDD()->html method.
-     *
-     * @return void
-     */
-    private function print_edd_html( $html ): void {
-        echo (string) $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built and escaped by EDD()->html; see the docblock.
-    }
+		if ( '' !== $label && ! empty( $args['id'] ) ) {
+			// EDD's select writes its id with underscores for hyphens.
+			printf(
+				'<label for="%1$s" class="screen-reader-text">%2$s</label>',
+				esc_attr( str_replace( '-', '_', (string) $args['id'] ) ),
+				esc_html( $label )
+			);
+		}
 
-    /**
-     * Get the full file path.
-     *
-     * Resolves relative file paths using the base path if provided,
-     * otherwise returns the path as-is.
-     *
-     * @param string $file The file path (relative or absolute).
-     *
-     * @return string The full file path.
-     */
-    private function get_full_file_path( string $file ): string {
-        return $this->base_path ? trailingslashit( $this->base_path ) . $file : $file;
-    }
+		$class   = self::TYPES[ $type ];
+		$control = new $class( $args );
 
-    /**
-     * Render select dropdown field.
-     *
-     * Renders a select dropdown with full control over options.
-     *
-     * @param array $field Field configuration array.
-     *
-     * @return void
-     */
-    private function render_select_field( array $field ): void {
-        $defaults = [
-			'id'               => '',
-			'name'             => '',
-			'options'          => [],
-			'selected'         => '',
-			'chosen'           => false,
-			'placeholder'      => '',
-			'show_option_all'  => false,
-			'show_option_none' => false,
-			'multiple'         => false,
-			'class'            => '',
-        ];
+		self::print_edd_html( $control->get() );
+	}
 
-        $args = wp_parse_args( $field, $defaults );
-        $this->print_edd_html( EDD()->html->select( $args ) );
-    }
+	/**
+	 * What a field type starts from, before the field's own settings.
+	 *
+	 * @param string $type The field type.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function defaults( string $type ): array {
+		return match ( $type ) {
+			'select'         => [
+				'show_option_all'  => false,
+				'show_option_none' => false,
+				'chosen'           => false,
+			],
+			'order_statuses' => [
+				'id'               => 'edd_export_status',
+				'name'             => 'status',
+				'options'          => edd_get_payment_statuses(),
+				'show_option_all'  => __( 'All Statuses', 'sugarcommerce' ),
+				'show_option_none' => false,
+			],
+			'product'        => [
+				'id'     => 'edd_export_product',
+				'name'   => 'product',
+				'chosen' => true,
+			],
+			'discount'       => [
+				'id'   => 'edd_export_discount',
+				'name' => 'discount',
+			],
+			'country'        => [
+				'id'   => 'edd_export_country',
+				'name' => 'country',
+			],
+			'region'         => [
+				'id'          => 'edd_reports_filter_regions',
+				'name'        => 'region',
+				'placeholder' => __( 'All Regions', 'sugarcommerce' ),
+			],
+			default          => [],
+		};
+	}
 
-    /**
-     * Render product dropdown field.
-     *
-     * Renders a product selection dropdown using EDD's built-in product dropdown.
-     *
-     * @param array $field Field configuration array.
-     *
-     * @return void
-     */
-    private function render_product_field( array $field ): void {
-        $defaults = [
-			'id'       => 'edd_export_product',
-			'name'     => 'product',
-			'chosen'   => true,
-			'multiple' => false,
-        ];
-
-        $args = wp_parse_args( $field, $defaults );
-        $this->print_edd_html( EDD()->html->product_dropdown( $args ) );
-    }
-
-    /**
-     * Render customer dropdown field.
-     *
-     * Renders a customer selection dropdown using EDD's built-in customer dropdown.
-     *
-     * @param array $field Field configuration array.
-     *
-     * @return void
-     */
-    private function render_customer_field( array $field ): void {
-        $defaults = [
-			'id'            => 'edd_export_customer',
-			'name'          => 'customer_id',
-			'chosen'        => true,
-			'multiple'      => false,
-			'none_selected' => '',
-			'placeholder'   => __( 'All Customers', 'sugarcommerce' ),
-        ];
-
-        $args = wp_parse_args( $field, $defaults );
-        $this->print_edd_html( EDD()->html->customer_dropdown( $args ) );
-    }
-
-    /**
-     * Render user dropdown field.
-     *
-     * Renders a user selection dropdown using EDD's built-in user dropdown.
-     *
-     * @param array $field Field configuration array.
-     *
-     * @return void
-     */
-    private function render_user_field( array $field ): void {
-        $defaults = [
-			'id'          => 'edd_export_user',
-			'name'        => 'user_id',
-			'chosen'      => true,
-			'multiple'    => false,
-			'placeholder' => __( 'All Users', 'sugarcommerce' ),
-        ];
-
-        $args = wp_parse_args( $field, $defaults );
-        $this->print_edd_html( EDD()->html->user_dropdown( $args ) );
-    }
-
-    /**
-     * Render category dropdown field.
-     *
-     * Renders a download category selection dropdown.
-     *
-     * @param array $field Field configuration array.
-     *
-     * @return void
-     */
-    private function render_category_field( array $field ): void {
-        $defaults = [
-			'name'     => 'category',
-			'selected' => 0,
-        ];
-
-        $args = wp_parse_args( $field, $defaults );
-        $this->print_edd_html( EDD()->html->category_dropdown( $args['name'], $args['selected'] ) );
-    }
-
-    /**
-     * Render discount dropdown field.
-     *
-     * Renders a discount selection dropdown using EDD's built-in discount dropdown.
-     *
-     * @param array $field Field configuration array.
-     *
-     * @return void
-     */
-    private function render_discount_field( array $field ): void {
-        $defaults = [
-			'id'       => 'edd_export_discount',
-			'name'     => 'discount',
-			'selected' => 0,
-			'status'   => '',
-        ];
-
-        $args = wp_parse_args( $field, $defaults );
-        $this->print_edd_html( EDD()->html->discount_dropdown( $args ) );
-    }
-
-    /**
-     * Render country selection field.
-     *
-     * Renders a country selection dropdown using EDD's built-in country selector.
-     *
-     * @param array $field Field configuration array.
-     *
-     * @return void
-     */
-    private function render_country_field( array $field ): void {
-        $defaults = [
-			'id'              => 'edd_export_country',
-			'name'            => 'country',
-			'selected'        => false,
-			'show_option_all' => false,
-        ];
-
-        $args = wp_parse_args( $field, $defaults );
-        $this->print_edd_html( EDD()->html->country_select( $args ) );
-    }
-
-    /**
-     * Render region selection field.
-     *
-     * Renders a region selection dropdown using EDD's built-in region selector.
-     *
-     * @param array $field Field configuration array.
-     *
-     * @return void
-     */
-    private function render_region_field( array $field ): void {
-        $defaults = [
-			'id'          => 'edd_reports_filter_regions',
-			'placeholder' => __( 'All Regions', 'sugarcommerce' ),
-        ];
-
-        $args = wp_parse_args( $field, $defaults );
-        $this->print_edd_html( EDD()->html->region_select( $args ) );
-    }
-
-    /**
-     * Render order statuses selection field.
-     *
-     * Renders a dropdown for selecting payment/order statuses using EDD's
-     * available payment statuses.
-     *
-     * @param array $field Field configuration array.
-     *
-     * @return void
-     */
-    private function render_order_statuses_field( array $field ): void {
-        $defaults = [
-			'id'               => 'edd_export_status',
-			'name'             => 'status',
-			'show_option_all'  => __( 'All Statuses', 'sugarcommerce' ),
-			'show_option_none' => false,
-			'selected'         => false,
-			'options'          => edd_get_payment_statuses(),
-        ];
-
-        $args = wp_parse_args( $field, $defaults );
-        $this->print_edd_html( EDD()->html->select( $args ) );
-    }
-
-    /**
-     * Render date range field.
-     *
-     * Renders a date range picker with start and end date fields using
-     * EDD's built-in date field functionality.
-     *
-     * @param array $field Field configuration array containing id, name, and optional legend.
-     *
-     * @return void
-     */
-    private function render_date_field( array $field ): void {
-        ?>
-        <fieldset class="edd-from-to-wrapper">
-            <legend class="screen-reader-text"><?php echo esc_html( $field['legend'] ?? '' ); ?></legend>
-            <label for="<?php echo esc_attr( $field['id'] ); ?>-start" class="screen-reader-text">
-                <?php esc_html_e( 'Set start date', 'sugarcommerce' ); ?>
-            </label>
-            <span id="edd-<?php echo esc_attr( $field['id'] ); ?>-start-wrap">
-                <?php
-                $this->print_edd_html( EDD()->html->date_field( [
-					'id'          => $field['id'] . '-start',
-					'class'       => 'edd-export-start',
-					'name'        => $field['name'] . '-start',
-					'placeholder' => _x( 'From', 'date filter', 'sugarcommerce' ),
-                ] ) );
-                ?>
-            </span>
-            <label for="<?php echo esc_attr( $field['id'] ); ?>-end" class="screen-reader-text">
-                <?php esc_html_e( 'Set end date', 'sugarcommerce' ); ?>
-            </label>
-            <span id="edd-<?php echo esc_attr( $field['id'] ); ?>-end-wrap">
-                <?php
-                $this->print_edd_html( EDD()->html->date_field( [
-					'id'          => $field['id'] . '-end',
-					'class'       => 'edd-export-end',
-					'name'        => $field['name'] . '-end',
-					'placeholder' => _x( 'To', 'date filter', 'sugarcommerce' ),
-                ] ) );
-                ?>
-            </span>
-        </fieldset>
-        <?php
-    }
-
-    /**
-     * Render month and year selection field.
-     *
-     * Renders month and year dropdown fields using EDD's built-in
-     * month and year dropdown functionality.
-     *
-     * @param array $field Field configuration array containing id, name, and optional labels.
-     *
-     * @return void
-     */
-    private function render_month_year_field( array $field ): void {
-        ?>
-        <fieldset class="edd-to-and-from-container">
-            <legend class="screen-reader-text"><?php echo esc_html( $field['legend'] ?? '' ); ?></legend>
-            <label for="<?php echo esc_attr( $field['id'] ); ?>_month" class="screen-reader-text">
-                <?php echo esc_html( $field['month_label'] ?? __( 'Select month', 'sugarcommerce' ) ); ?>
-            </label>
-            <?php $this->print_edd_html( EDD()->html->month_dropdown( $field['name'] . '_month', 0, $field['id'], true ) ); ?>
-            <label for="<?php echo esc_attr( $field['id'] ); ?>_year" class="screen-reader-text">
-                <?php echo esc_html( $field['year_label'] ?? __( 'Select year', 'sugarcommerce' ) ); ?>
-            </label>
-            <?php $this->print_edd_html( EDD()->html->year_dropdown( $field['name'] . '_year', 0, 5, 0, $field['id'] ) ); ?>
-        </fieldset>
-        <?php
-    }
-
-    /**
-     * Render separator element.
-     *
-     * Renders a visual separator element for organizing form fields.
-     * Typically used between related field groups.
-     *
-     * @param array $field Field configuration array containing optional text.
-     *
-     * @return void
-     */
-    private function render_separator( array $field ): void {
-        ?>
-        <span class="edd-to-and-from--separator">
-            <?php echo esc_html( $field['text'] ?? _x( '&mdash; to &mdash;', 'Date one to date two', 'sugarcommerce' ) ); ?>
-        </span>
-        <?php
-    }
+	/**
+	 * Print a control EDD built.
+	 *
+	 * EDD's controls escape every value and attribute they put in the markup,
+	 * the same as when EDD prints its own export forms. Escaping the result
+	 * again would not make it safer: esc_html() would print the tags, and
+	 * wp_kses_post() would strip the <select> and <input> elements that are
+	 * the whole point. So it is printed as EDD returned it, from this one
+	 * place.
+	 *
+	 * @param mixed $html Markup from an EDD control.
+	 *
+	 * @return void
+	 */
+	private static function print_edd_html( $html ): void {
+		echo (string) $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built and escaped by EDD; see the docblock.
+	}
 }

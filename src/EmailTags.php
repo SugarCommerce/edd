@@ -1,8 +1,6 @@
 <?php
 /**
- * Class Email Tags
- *
- * Factory for creating and registering email tags
+ * Email Tags
  *
  * @package     SugarCommerce\EDD
  * @copyright   Copyright (c) 2024, ArrayPress Limited
@@ -15,165 +13,110 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\EDD;
 
-class EmailTags {
+use Throwable;
+
+/**
+ * Adds a plugin's tags to EDD's emails, through edd_add_email_tag().
+ *
+ *     EmailTags::register( [
+ *         'sale_savings' => [
+ *             'label'       => __( 'Sale Savings', 'my-plugin' ),
+ *             'description' => __( 'What the order saved.', 'my-plugin' ),
+ *             'callback'    => [ Tags::class, 'sale_savings' ],
+ *             'contexts'    => [ 'order' ],
+ *             'recipients'  => [ 'admin' ],
+ *         ],
+ *     ] );
+ *
+ * A tag takes:
+ *
+ *     callback     fn( int $object_id, ?object $object, Email|string $email ): string (required).
+ *     label        What the tag is called in the editor. EDD makes one from the name when empty.
+ *     description  What the tag shows.
+ *     contexts     The emails it can be used in, by context. EDD's default is `order`.
+ *     recipients   Who the emails can be to: admin, customer and so on. Any, by default.
+ *
+ * EDD reads its tags once, when an email first needs them. Tags registered
+ * before that wait for it; after it, they are added straight away.
+ *
+ * EDD does not catch what a tag's callback throws, so one that throws breaks
+ * the whole email. Each callback is wrapped: one that throws leaves its tag
+ * empty, and the error goes to EDD's debug log.
+ */
+final class EmailTags {
 
 	/**
-	 * Registry of all factories
+	 * Add tags to EDD's emails.
 	 *
-	 * @var array
-	 */
-	private static array $registry = [];
-
-	/**
-	 * Plugin file path
+	 * A tag without a callable `callback` is left out, with a notice.
 	 *
-	 * @var string
-	 */
-	private string $file;
-
-	/**
-	 * Registered tags
-	 *
-	 * @var array
-	 */
-	private array $tags = [];
-
-	/**
-	 * How many of the tags have been handed to EDD.
-	 *
-	 * @var int
-	 */
-	private int $sent = 0;
-
-	/**
-	 * Whether EDD has read its tags, so a tag added now goes straight to it.
-	 *
-	 * @var bool
-	 */
-	private bool $live = false;
-
-	/**
-	 * Get or create a factory instance for a plugin
-	 *
-	 * @param string $file Plugin file path
-	 *
-	 * @return self
-	 */
-	public static function register( string $file ): self {
-		if ( ! isset( self::$registry[ $file ] ) ) {
-			self::$registry[ $file ] = new self( $file );
-		}
-
-		return self::$registry[ $file ];
-	}
-
-	/**
-	 * Get all registered tags for a plugin
-	 *
-	 * @param string $file Plugin file path
-	 *
-	 * @return array
-	 */
-	public static function get_by( string $file ): array {
-		if ( isset( self::$registry[ $file ]->tags ) ) {
-			return self::$registry[ $file ]->tags;
-		}
-
-		return [];
-	}
-
-	/**
-	 * Initialize the factory
-	 *
-	 * Plugins that boot on init are created after plugins_loaded has fired,
-	 * so waiting for it would wait forever: the factory initializes straight
-	 * away then.
-	 *
-	 * @param string $file Plugin file path
-	 */
-	private function __construct( string $file ) {
-		$this->file = $file;
-
-		if ( did_action( 'plugins_loaded' ) ) {
-			$this->initialize();
-		} else {
-			add_action( 'plugins_loaded', [ $this, 'initialize' ] );
-		}
-	}
-
-	/**
-	 * Initialize the factory
-	 *
-	 * EDD fires edd_add_email_tags once, the first time anything needs its
-	 * tags. Before that the tags wait for it; after it they are handed to
-	 * EDD now, and each tag added later goes to EDD as it is added.
+	 * @param array<string, array<string, mixed>> $tags Tag name => definition.
 	 *
 	 * @return void
 	 */
-	public function initialize(): void {
-		if ( ! function_exists( 'EDD' ) ) {
-			return;
-		}
-
+	public static function register( array $tags ): void {
 		if ( did_action( 'edd_add_email_tags' ) ) {
-			$this->register_tags();
+			self::add( $tags );
 
 			return;
 		}
 
-		add_action( 'edd_add_email_tags', [ $this, 'register_tags' ] );
+		add_action( 'edd_add_email_tags', static fn() => self::add( $tags ) );
 	}
 
 	/**
-	 * Create a new tag builder
+	 * Hand the tags to EDD.
 	 *
-	 * @param string $tag Tag identifier
-	 *
-	 * @return TagBuilder
-	 */
-	public function tag( string $tag ): TagBuilder {
-		return new TagBuilder( $this, $tag );
-	}
-
-	/**
-	 * Add a tag to the factory
-	 *
-	 * @param EmailTag $tag Email tag instance
-	 *
-	 * @return self
-	 */
-	public function add_tag( EmailTag $tag ): self {
-		$this->tags[] = $tag;
-
-		if ( $this->live ) {
-			$this->register_tags();
-		}
-
-		return $this;
-	}
-
-	/**
-	 * Register all tags with EDD
-	 *
-	 * Each tag is handed over once, however many times this runs, and from
-	 * here on a tag added to the factory is handed over as it is added.
+	 * @param array<string, array<string, mixed>> $tags Tag name => definition.
 	 *
 	 * @return void
 	 */
-	public function register_tags(): void {
-		$this->live = true;
+	private static function add( array $tags ): void {
+		foreach ( $tags as $name => $tag ) {
+			$name     = (string) $name;
+			$callback = $tag['callback'] ?? null;
 
-		foreach ( array_slice( $this->tags, $this->sent ) as $tag ) {
-			++$this->sent;
+			if ( '' === $name || ! is_callable( $callback ) ) {
+				_doing_it_wrong(
+					__METHOD__,
+					sprintf( 'The email tag "%s" needs a name and a callable callback.', esc_html( $name ) ),
+					'1.0.0'
+				);
+
+				continue;
+			}
 
 			edd_add_email_tag(
-				$tag->get_tag(),
-				$tag->get_description(),
-				$tag->get_callback(),
-				$tag->get_label(),
-				$tag->get_contexts(),
-				$tag->get_recipients()
+				$name,
+				(string) ( $tag['description'] ?? '' ),
+				self::guard( $name, $callback ),
+				(string) ( $tag['label'] ?? '' ),
+				$tag['contexts'] ?? null,
+				$tag['recipients'] ?? null
 			);
 		}
+	}
+
+	/**
+	 * A tag's callback, made safe to call inside an email.
+	 *
+	 * What it returns becomes a string, null an empty one. A callback that
+	 * throws gives an empty tag, logged to EDD's debug log.
+	 *
+	 * @param string   $name     The tag's name, for the log.
+	 * @param callable $callback The tag's callback.
+	 *
+	 * @return callable
+	 */
+	private static function guard( string $name, callable $callback ): callable {
+		return static function ( $object_id, $email_object = null, $email = null ) use ( $name, $callback ): string {
+			try {
+				return (string) ( call_user_func( $callback, $object_id, $email_object, $email ) ?? '' );
+			} catch ( Throwable $e ) {
+				edd_debug_log( sprintf( 'Email tag {%s}: %s', $name, $e->getMessage() ) );
+
+				return '';
+			}
+		};
 	}
 }

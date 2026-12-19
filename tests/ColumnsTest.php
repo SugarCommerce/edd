@@ -99,7 +99,7 @@ final class ColumnsTest extends TestCase {
 		// attached — which is what stops a second registration for one table
 		// rendering every cell twice, and which would stop a second *test*
 		// for one table seeing any hooks at all.
-		foreach ( [ 'columns', 'hooked' ] as $name ) {
+		foreach ( [ 'columns', 'hooked', 'removed' ] as $name ) {
 			( new ReflectionProperty( Columns::class, $name ) )->setValue( null, [] );
 		}
 
@@ -178,6 +178,21 @@ final class ColumnsTest extends TestCase {
 
 		$this->assertArrayNotHasKey( 'secret', $result );
 		$this->assertArrayHasKey( 'open', $result );
+	}
+
+	/**
+	 * Without a callback, a column needs the shop's capability, not an administrator's.
+	 */
+	public function test_the_default_permission_is_the_shops(): void {
+		$table = new TestTable( [ 'mine' => [ 'label' => 'Mine' ] ] );
+
+		$GLOBALS['edd_rc_test_caps'] = [ 'manage_options' ];
+
+		$this->assertArrayNotHasKey( 'mine', $table->register_columns( [] ) );
+
+		$GLOBALS['edd_rc_test_caps'] = [ 'manage_shop_settings' ];
+
+		$this->assertArrayHasKey( 'mine', $table->register_columns( [] ) );
 	}
 
 	/**

@@ -1,11 +1,10 @@
 <?php
 /**
- * Registering export columns, and surviving the callbacks.
+ * Columns added to EDD's exports, and surviving the callbacks.
  *
- * This library is compiled into four paid plugins. The part that matters most
- * is filter_csv_data(): it runs a plugin's callback once per column per row, so
- * one bad callback in one column would otherwise take down an entire export
- * halfway through writing a file.
+ * The part that matters most is rows(): it runs a plugin's callback once
+ * per column per row, so one bad callback in one column would otherwise
+ * take down an entire export halfway through writing a file.
  *
  * @package SugarCommerce\EDD
  */
@@ -16,12 +15,20 @@ namespace SugarCommerce\EDD\Tests;
 
 use SugarCommerce\EDD\ExportColumns;
 use PHPUnit\Framework\TestCase;
-use WP_Error;
 
 /**
  * Class ExportColumnsTest
  */
 final class ExportColumnsTest extends TestCase {
+
+	/**
+	 * Start with no columns or hooks.
+	 */
+	protected function setUp(): void {
+		parent::setUp();
+		sugarcommerce_edd_reset();
+		ExportColumns::reset();
+	}
 
 	/**
 	 * A minimally valid column.
@@ -38,179 +45,162 @@ final class ExportColumnsTest extends TestCase {
 	}
 
 	/**
-	 * The happy path.
+	 * Registering hooks the export's two filters, once a type.
 	 */
-	public function test_a_valid_column_registers(): void {
-		$columns = new ExportColumns( 'downloads' );
+	public function test_the_exports_filters_are_hooked_once(): void {
+		ExportColumns::register( 'orders', $this->valid() );
+		ExportColumns::register( 'orders', [ 'more' => [ 'label' => 'More', 'callback' => 'strval' ] ] );
 
-		$this->assertTrue( $columns->register( $this->valid() ) );
+		$this->assertCount( 1, sugarcommerce_edd_hooked( 'edd_export_csv_cols_orders' ) );
+		$this->assertCount( 1, sugarcommerce_edd_hooked( 'edd_export_get_data_orders' ) );
+	}
+
+	/**
+	 * The hooked filters add the headings and the cells.
+	 */
+	public function test_the_hooked_filters_fill_the_export(): void {
+		ExportColumns::register( 'orders', $this->valid() );
+
+		$headings = sugarcommerce_edd_hooked( 'edd_export_csv_cols_orders' )[0]['callback'];
+		$rows     = sugarcommerce_edd_hooked( 'edd_export_get_data_orders' )[0]['callback'];
+
+		$this->assertSame( [ 'id' => 'Order ID', 'notes' => 'Notes' ], $headings( [ 'id' => 'Order ID' ] ) );
+		$this->assertSame( [ [ 'id' => 7, 'notes' => 'note-for-7' ] ], $rows( [ [ 'id' => 7 ] ] ) );
 	}
 
 	/**
 	 * An export with no type has nothing to attach to.
 	 */
-	public function test_an_empty_type_is_refused(): void {
-		$columns = new ExportColumns( '' );
+	public function test_an_empty_type_is_reported(): void {
+		ExportColumns::register( '', $this->valid() );
 
-		$result = $columns->register( $this->valid() );
-
-		$this->assertInstanceOf( WP_Error::class, $result );
-		$this->assertSame( 'invalid_type', $result->get_error_code() );
+		$this->assertCount( 1, $GLOBALS['sugarcommerce_edd']['wrong'] );
+		$this->assertSame( [], $GLOBALS['sugarcommerce_edd']['actions'] );
 	}
 
 	/**
-	 * An empty column set is refused rather than quietly accepted.
-	 */
-	public function test_an_empty_column_set_is_refused(): void {
-		$result = ( new ExportColumns( 'downloads' ) )->register( [] );
-
-		$this->assertInstanceOf( WP_Error::class, $result );
-		$this->assertSame( 'empty_columns', $result->get_error_code() );
-	}
-
-	/**
-	 * A column with no label is refused.
-	 */
-	public function test_a_missing_label_is_refused(): void {
-		$result = ( new ExportColumns( 'downloads' ) )->register( [
-			'notes' => [ 'callback' => static fn ( $id ): string => '' ],
-		] );
-
-		$this->assertInstanceOf( WP_Error::class, $result );
-		$this->assertSame( 'missing_column_label', $result->get_error_code() );
-	}
-
-	/**
-	 * A callback that is not callable is refused at registration.
+	 * A column with no label, or a callback that cannot be called, is
+	 * reported and left out; the others go in.
 	 *
-	 * Caught here it is an error message. Caught later it is a fatal in the
-	 * middle of writing a CSV.
+	 * Caught here it is a notice. Caught later it is a fatal in the middle
+	 * of writing a CSV.
 	 */
-	public function test_an_uncallable_callback_is_refused(): void {
-		$result = ( new ExportColumns( 'downloads' ) )->register( [
-			'notes' => [ 'label' => 'Notes', 'callback' => 'no_such_function_anywhere' ],
-		] );
+	public function test_a_column_without_a_label_or_callback_is_left_out(): void {
+		ExportColumns::register(
+			'orders',
+			$this->valid() + [
+				'no_label' => [ 'callback' => 'strval' ],
+				'no_call'  => [
+					'label'    => 'No call',
+					'callback' => 'no_such_function_anywhere',
+				],
+			]
+		);
 
-		$this->assertInstanceOf( WP_Error::class, $result );
-		$this->assertSame( 'invalid_column_callback', $result->get_error_code() );
+		$this->assertCount( 2, $GLOBALS['sugarcommerce_edd']['wrong'] );
+		$this->assertSame( [ 'notes' => 'Notes' ], ExportColumns::headings( 'orders', [] ) );
 	}
 
 	/**
-	 * Labels are added to the CSV header.
+	 * Columns go only on their own export.
 	 */
-	public function test_labels_reach_the_header(): void {
-		$columns = new ExportColumns( 'downloads' );
-		$columns->register( $this->valid() );
+	public function test_columns_stay_on_their_own_export(): void {
+		ExportColumns::register( 'orders', $this->valid() );
 
-		$header = $columns->register_csv_columns( [ 'id' => 'ID' ] );
-
-		$this->assertSame( [ 'id' => 'ID', 'notes' => 'Notes' ], $header );
+		$this->assertSame( [ 'id' => 'ID' ], ExportColumns::headings( 'customers', [ 'id' => 'ID' ] ) );
 	}
 
 	/**
-	 * Each row gets its column filled from the callback.
-	 */
-	public function test_rows_are_filled_from_the_callback(): void {
-		$columns = new ExportColumns( 'downloads' );
-		$columns->register( $this->valid() );
-
-		$data = $columns->filter_csv_data( [ [ 'ID' => 7 ], [ 'ID' => 9 ] ] );
-
-		$this->assertSame( 'note-for-7', $data[0]['notes'] );
-		$this->assertSame( 'note-for-9', $data[1]['notes'] );
-	}
-
-	/**
-	 * A callback that throws leaves an empty cell and the export continues.
-	 *
-	 * The alternative is a fatal partway through a download, which leaves the
-	 * user with a truncated file and no explanation.
+	 * A callback that throws leaves an empty cell, and the export continues.
 	 */
 	public function test_a_throwing_callback_does_not_stop_the_export(): void {
-		$columns = new ExportColumns( 'downloads' );
-		$columns->register( [
-			'boom' => [
-				'label'    => 'Boom',
-				'callback' => static function ( $id ) {
-					throw new \RuntimeException( 'callback exploded' );
-				},
-			],
-			'fine' => [
-				'label'    => 'Fine',
-				'callback' => static fn ( $id ): string => 'ok',
-			],
-		] );
+		ExportColumns::register(
+			'orders',
+			[
+				'boom' => [
+					'label'    => 'Boom',
+					'callback' => static function ( $id ) {
+						throw new \RuntimeException( 'callback exploded' );
+					},
+				],
+				'fine' => [
+					'label'    => 'Fine',
+					'callback' => static fn ( $id ): string => 'ok',
+				],
+			]
+		);
 
-		$data = $columns->filter_csv_data( [ [ 'ID' => 1 ] ] );
+		$data = ExportColumns::rows( 'orders', [ [ 'id' => 1 ] ] );
 
 		$this->assertSame( '', $data[0]['boom'] );
 		$this->assertSame( 'ok', $data[0]['fine'], 'One bad column must not take the others with it.' );
+		$this->assertStringContainsString( 'callback exploded', $GLOBALS['sugarcommerce_edd']['log'][0] );
 	}
 
 	/**
-	 * A callback that raises an Error is contained too.
-	 *
-	 * A TypeError from a callback expecting an int and handed null is far more
-	 * likely in practice than a deliberate exception, and only catching
-	 * Exception would miss it.
+	 * A callback that raises an Error is contained too: a TypeError from a
+	 * callback handed null is far likelier than a deliberate exception.
 	 */
 	public function test_a_fatal_error_in_a_callback_is_contained(): void {
-		$columns = new ExportColumns( 'downloads' );
-		$columns->register( [
-			'boom' => [
-				'label'    => 'Boom',
-				'callback' => static function ( $id ) {
-					throw new \Error( 'not an exception' );
-				},
-			],
-		] );
+		ExportColumns::register(
+			'orders',
+			[
+				'boom' => [
+					'label'    => 'Boom',
+					'callback' => static function ( $id ) {
+						throw new \Error( 'not an exception' );
+					},
+				],
+			]
+		);
 
-		$data = $columns->filter_csv_data( [ [ 'ID' => 1 ] ] );
-
-		$this->assertSame( '', $data[0]['boom'] );
+		$this->assertSame( '', ExportColumns::rows( 'orders', [ [ 'id' => 1 ] ] )[0]['boom'] );
 	}
 
 	/**
-	 * The id field falls back rather than passing null to every callback.
+	 * The id comes from the given field, else either spelling EDD uses.
 	 */
 	public function test_the_id_field_falls_back(): void {
 		$seen = [];
 
-		$columns = new ExportColumns( 'downloads', [], 'order_id' );
-		$columns->register( [
-			'c' => [
-				'label'    => 'C',
-				'callback' => static function ( $id ) use ( &$seen ) {
-					$seen[] = $id;
+		ExportColumns::register(
+			'orders',
+			[
+				'c' => [
+					'label'    => 'C',
+					'callback' => static function ( $id ) use ( &$seen ) {
+						$seen[] = $id;
 
-					return (string) $id;
-				},
+						return (string) $id;
+					},
+				],
 			],
-		] );
+			'order_id'
+		);
 
-		$columns->filter_csv_data( [
-			[ 'order_id' => 1 ],  // The configured field.
-			[ 'ID' => 2 ],        // Falls back to ID.
-			[ 'id' => 3 ],        // Falls back to lowercase id.
-			[ 'nothing' => 4 ],   // Nothing to find.
-		] );
+		ExportColumns::rows(
+			'orders',
+			[
+				[ 'order_id' => 1 ],  // The given field.
+				[ 'ID' => 2 ],        // Downloads' spelling.
+				[ 'id' => 3 ],        // Orders' and customers'.
+				[ 'nothing' => 4 ],   // Nothing to find.
+			]
+		);
 
 		$this->assertSame( [ 1, 2, 3, null ], $seen );
 	}
 
 	/**
-	 * Registering twice adds rather than replaces.
+	 * Each registration keeps its own id field.
 	 */
-	public function test_registering_twice_merges(): void {
-		$columns = new ExportColumns( 'downloads' );
-		$columns->register( $this->valid() );
-		$columns->register( [
-			'second' => [ 'label' => 'Second', 'callback' => static fn ( $id ): string => 'x' ],
-		] );
+	public function test_each_registration_keeps_its_id_field(): void {
+		ExportColumns::register( 'orders', [ 'a' => [ 'label' => 'A', 'callback' => 'strval' ] ] );
+		ExportColumns::register( 'orders', [ 'b' => [ 'label' => 'B', 'callback' => 'strval' ] ], 'customer_id' );
 
-		$header = $columns->register_csv_columns( [] );
+		$row = ExportColumns::rows( 'orders', [ [ 'id' => 5, 'customer_id' => 9 ] ] )[0];
 
-		$this->assertArrayHasKey( 'notes', $header );
-		$this->assertArrayHasKey( 'second', $header );
+		$this->assertSame( '5', $row['a'] );
+		$this->assertSame( '9', $row['b'] );
 	}
 }

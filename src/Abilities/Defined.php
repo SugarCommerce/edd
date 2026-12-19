@@ -107,14 +107,14 @@ trait Defined {
 	 * @return string
 	 */
 	protected function get_capability(): string {
-		return (string) ( $this->definition()['capability'] ?? '' ) ?: 'manage_shop_settings';
+		return (string) ( $this->definition()['capability'] ?? '' );
 	}
 
 	/**
-	 * The input schema: the definition's whole one, or an object of its
-	 * `input` with its `required`, refusing anything else. With nothing
-	 * required it defaults to an empty object, so a client sending nothing
-	 * is not refused for it.
+	 * The input schema: the definition's whole one, or EDD's empty object
+	 * with the definition's `input` as its properties and its `required`.
+	 * Anything else is refused. With nothing required, EDD's default of an
+	 * empty object stays, so a client sending nothing is not refused for it.
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -125,22 +125,17 @@ trait Defined {
 			return $definition['input_schema'];
 		}
 
-		$schema = [
-			'type'                 => 'object',
-			'properties'           => (array) ( $definition['input'] ?? [] ),
-			'additionalProperties' => false,
-		];
+		$schema     = parent::get_input_schema();
+		$properties = (array) ( $definition['input'] ?? [] );
+		$required   = array_values( (array) ( $definition['required'] ?? [] ) );
 
-		$required = array_values( (array) ( $definition['required'] ?? [] ) );
+		if ( [] !== $properties ) {
+			$schema['properties'] = $properties;
+		}
 
 		if ( [] !== $required ) {
 			$schema['required'] = $required;
-		} else {
-			$schema['default'] = [];
-		}
-
-		if ( [] === $schema['properties'] ) {
-			unset( $schema['properties'] );
+			unset( $schema['default'] );
 		}
 
 		return $schema;
@@ -166,8 +161,8 @@ trait Defined {
 	}
 
 	/**
-	 * The annotations: EDD's for a read or a write, destructive for a
-	 * destroy, then the definition's own.
+	 * The annotations: EDD's for a read or a write, and destructive for a
+	 * destroy.
 	 *
 	 * @return array<string, bool>
 	 */
@@ -178,7 +173,7 @@ trait Defined {
 			$annotations['destructive'] = true;
 		}
 
-		return array_merge( $annotations, (array) ( $this->definition()['annotations'] ?? [] ) );
+		return $annotations;
 	}
 
 	/**

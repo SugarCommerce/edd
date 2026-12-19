@@ -1,6 +1,6 @@
 <?php
 /**
- * Export Columns Registry for Easy Digital Downloads
+ * Columns added to the CSV exports EDD already has
  *
  * @package     SugarCommerce\EDD
  * @copyright   Copyright 2024, ArrayPress Limited
@@ -13,154 +13,112 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\EDD;
 
-use Error;
-use Exception;
-use WP_Error;
+use Throwable;
 
-class ExportColumns {
+/**
+ * Class ExportColumns
+ *
+ * Each of EDD's CSV exports names its columns through the
+ * `edd_export_csv_cols_{type}` filter and its rows through
+ * `edd_export_get_data_{type}`. This adds a plugin's columns to both: a
+ * heading, and a callback that is given each row's id and returns the cell.
+ *
+ *     ExportColumns::register( 'orders', [
+ *         'gift_note' => [
+ *             'label'    => __( 'Gift note', 'my-plugin' ),
+ *             'callback' => static fn( $order_id ) => (string) edd_get_order_meta( $order_id, 'gift_note', true ),
+ *         ],
+ *     ] );
+ *
+ * A callback that fails leaves its cell empty, and the export goes on.
+ */
+final class ExportColumns {
 
 	/**
-	 * The type of CSV export (e.g., 'downloads', 'customers', etc.).
+	 * The columns, by export type and then by key.
 	 *
-	 * @var string
+	 * @var array<string, array<string, array{label: string, callback: callable, id_field: string}>>
 	 */
-	private string $type;
+	private static array $columns = [];
 
 	/**
-	 * An associative array of custom columns with their configurations.
+	 * Add columns to one of EDD's exports.
 	 *
-	 * @var array
-	 */
-	private array $columns;
-
-	/**
-	 * The field to use as the identifier for each row in the export data.
-	 *
-	 * @var string
-	 */
-	private string $id_field;
-
-	/**
-	 * Constructor.
-	 *
-	 * @param string $type     The type of CSV export.
-	 * @param array  $columns  An associative array of custom columns.
-	 * @param string $id_field The field to use as the identifier.
-	 */
-	public function __construct( string $type, array $columns = [], string $id_field = 'ID' ) {
-		$this->type     = $type;
-		$this->columns  = $columns;
-		$this->id_field = $id_field;
-	}
-
-	/**
-	 * Register export columns.
-	 *
-	 * @param array $columns An associative array of custom columns.
-	 *
-	 * @return WP_Error|true
-	 */
-	public function register( array $columns ) {
-		if ( empty( $this->type ) ) {
-			return new WP_Error(
-				'invalid_type',
-				__( 'Export type cannot be empty.', 'sugarcommerce' )
-			);
-		}
-
-		if ( empty( $columns ) ) {
-			return new WP_Error(
-				'empty_columns',
-				__( 'Columns array cannot be empty.', 'sugarcommerce' )
-			);
-		}
-
-		// Validate columns
-		foreach ( $columns as $key => $column ) {
-			if ( empty( $key ) ) {
-				return new WP_Error(
-					'invalid_column_key',
-					__( 'Column key cannot be empty.', 'sugarcommerce' )
-				);
-			}
-
-			if ( ! isset( $column['label'] ) ) {
-				return new WP_Error(
-					'missing_column_label',
-					/* translators: %s: the column key, e.g. "notes". */
-					sprintf( __( 'Column "%s" must have a label.', 'sugarcommerce' ), $key )
-				);
-			}
-
-			if ( ! isset( $column['callback'] ) || ! is_callable( $column['callback'] ) ) {
-				return new WP_Error(
-					'invalid_column_callback',
-					/* translators: %s: the column key, e.g. "notes". */
-					sprintf( __( 'Column "%s" must have a valid callback.', 'sugarcommerce' ), $key )
-				);
-			}
-		}
-
-		$this->columns = array_merge( $this->columns, $columns );
-
-		edd_debug_log( sprintf( '[EDD Export Columns] Registered %d export columns for type: %s', count( $columns ), $this->type ) );
-
-		return true;
-	}
-
-	/**
-	 * Initialize the export columns registration.
+	 * @param string                              $type     The export, as EDD names it: `orders`, `customers`, `downloads`…
+	 * @param array<string, array<string, mixed>> $columns  The columns, by key: each a `label` and a `callback`,
+	 *                                                      given the row's id and returning the cell.
+	 * @param string                              $id_field The row's key that holds its id. Default `id`, as in
+	 *                                                      EDD's orders and customers exports.
 	 *
 	 * @return void
 	 */
-	public function init(): void {
-		if ( empty( $this->columns ) ) {
+	public static function register( string $type, array $columns, string $id_field = 'id' ): void {
+		if ( '' === $type ) {
+			_doing_it_wrong( __METHOD__, esc_html__( 'The export type is empty.', 'sugarcommerce' ), '1.0.0' );
+
 			return;
 		}
 
-		add_filter( "edd_export_csv_cols_{$this->type}", [ $this, 'register_csv_columns' ] );
-		add_filter( "edd_export_get_data_{$this->type}", [ $this, 'filter_csv_data' ] );
+		if ( ! isset( self::$columns[ $type ] ) ) {
+			self::$columns[ $type ] = [];
 
-		edd_debug_log( sprintf( '[EDD Export Columns] Initialized export columns for type: %s', $this->type ) );
+			add_filter( "edd_export_csv_cols_{$type}", static fn( $cols ): array => self::headings( $type, (array) $cols ) );
+			add_filter( "edd_export_get_data_{$type}", static fn( $data ): array => self::rows( $type, (array) $data ) );
+		}
+
+		foreach ( $columns as $key => $column ) {
+			if ( ! isset( $column['label'], $column['callback'] ) || ! is_callable( $column['callback'] ) ) {
+				_doing_it_wrong(
+					__METHOD__,
+					esc_html(
+						sprintf(
+							/* translators: %s: the column's key, e.g. "gift_note". */
+							__( 'The export column "%s" needs a label and a callback.', 'sugarcommerce' ),
+							$key
+						)
+					),
+					'1.0.0'
+				);
+
+				continue;
+			}
+
+			self::$columns[ $type ][ (string) $key ] = [
+				'label'    => (string) $column['label'],
+				'callback' => $column['callback'],
+				'id_field' => $id_field,
+			];
+		}
 	}
 
 	/**
-	 * Register custom columns for the CSV export.
+	 * An export's headings, with the added columns after EDD's.
 	 *
-	 * @param array $cols An array of existing columns for the CSV export.
+	 * @param string               $type The export.
+	 * @param array<string, mixed> $cols Its headings so far, by key.
 	 *
-	 * @return array An updated array of columns with the custom columns added.
+	 * @return array<string, mixed>
 	 */
-	public function register_csv_columns( array $cols ): array {
-		foreach ( $this->columns as $key => $column ) {
-			$cols[ $key ] = $column['label'] ?? '';
+	public static function headings( string $type, array $cols ): array {
+		foreach ( self::$columns[ $type ] ?? [] as $key => $column ) {
+			$cols[ $key ] = $column['label'];
 		}
 
 		return $cols;
 	}
 
 	/**
-	 * Filter the CSV data to add custom columns.
+	 * An export's rows, each with its added cells.
 	 *
-	 * @param array $data The data for the CSV export.
+	 * @param string                                  $type The export.
+	 * @param array<int|string, array<string, mixed>> $data Its rows.
 	 *
-	 * @return array The modified data for the CSV export.
+	 * @return array<int|string, array<string, mixed>>
 	 */
-	public function filter_csv_data( array $data ): array {
-		foreach ( $data as $key => $row ) {
-			$id = $this->get_row_id( $row );
-			foreach ( $this->columns as $column_key => $column ) {
-				if ( isset( $column['callback'] ) && is_callable( $column['callback'] ) ) {
-					try {
-						$data[ $key ][ $column_key ] = call_user_func( $column['callback'], $id );
-					} catch ( Exception $e ) {
-						edd_debug_log_exception( $e );
-						$data[ $key ][ $column_key ] = '';
-					} catch ( Error $e ) {
-						edd_debug_log( sprintf( '[EDD Export Columns] Fatal error in column callback for %s: %s', $column_key, $e->getMessage() ), true );
-						$data[ $key ][ $column_key ] = '';
-					}
-				}
+	public static function rows( string $type, array $data ): array {
+		foreach ( $data as $index => $row ) {
+			foreach ( self::$columns[ $type ] ?? [] as $key => $column ) {
+				$data[ $index ][ $key ] = self::cell( $key, $column, (array) $row );
 			}
 		}
 
@@ -168,27 +126,33 @@ class ExportColumns {
 	}
 
 	/**
-	 * Get the ID value from a row.
+	 * Forget every column (for tests).
 	 *
-	 * @param array $row The row data.
-	 *
-	 * @return mixed The ID value.
+	 * @return void
 	 */
-	private function get_row_id( array $row ) {
-		if ( isset( $row[ $this->id_field ] ) ) {
-			return $row[ $this->id_field ];
+	public static function reset(): void {
+		self::$columns = [];
+	}
+
+	/**
+	 * One cell: the column's callback, given the row's id.
+	 *
+	 * @param string               $key    The column's key.
+	 * @param array<string, mixed> $column The column.
+	 * @param array<string, mixed> $row    The row.
+	 *
+	 * @return mixed The cell, or '' when the callback failed.
+	 */
+	private static function cell( string $key, array $column, array $row ) {
+		// The id under the column's key, or under either spelling EDD uses.
+		$id = $row[ $column['id_field'] ] ?? $row['id'] ?? $row['ID'] ?? null;
+
+		try {
+			return call_user_func( $column['callback'], $id );
+		} catch ( Throwable $e ) {
+			edd_debug_log( sprintf( '[sugarcommerce/edd] The "%1$s" export column failed: %2$s: %3$s', $key, get_class( $e ), $e->getMessage() ), true );
 		}
 
-		// Check for 'ID' if the specified field doesn't exist
-		if ( $this->id_field !== 'ID' && isset( $row['ID'] ) ) {
-			return $row['ID'];
-		}
-
-		// Check for 'id' if neither specified field nor 'ID' exist
-		if ( $this->id_field !== 'id' && isset( $row['id'] ) ) {
-			return $row['id'];
-		}
-
-		return null;
+		return '';
 	}
 }

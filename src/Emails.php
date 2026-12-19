@@ -25,8 +25,7 @@ namespace SugarCommerce\EDD;
  *
  * Register an email's ids once with {@see Emails::install_before_sending()}
  * and every send of them, from anywhere, installs the row first when it is
- * missing. {@see Emails::ensure_installed()} does the same for one email,
- * when it is called directly.
+ * missing.
  *
  * @since 1.0.0
  */
@@ -38,7 +37,7 @@ final class Emails {
 	 *
 	 * @since 1.0.0
 	 */
-	public const string SHOULD_SEND_FILTER = 'edd_should_send_email_';
+	private const string SHOULD_SEND_FILTER = 'edd_should_send_email_';
 
 	/**
 	 * Install these emails' rows, when missing, before they are sent.
@@ -76,11 +75,7 @@ final class Emails {
 	 * @return void
 	 * @since 1.0.0
 	 */
-	public static function ensure_installed( string $email_id ): void {
-		if ( '' === $email_id || ! function_exists( 'edd_get_email' ) || ! function_exists( 'edd_get_email_registry' ) ) {
-			return;
-		}
-
+	private static function ensure_installed( string $email_id ): void {
 		if ( edd_get_email( $email_id ) ) {
 			return;
 		}

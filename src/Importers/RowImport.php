@@ -36,6 +36,13 @@ class RowImport extends EDD_Batch_Import {
 	protected array $importer = [];
 
 	/**
+	 * The line in the file each row starts on, by row.
+	 *
+	 * @var array<int, int>
+	 */
+	protected array $lines = [];
+
+	/**
 	 * Read the settings and start each field unmatched.
 	 *
 	 * @return void
@@ -50,16 +57,19 @@ class RowImport extends EDD_Batch_Import {
 	/**
 	 * The file's rows, each by its header: read as CSV, so a cell may hold
 	 * commas, quotes or line breaks, and a spreadsheet's byte-order mark is
-	 * dropped.
+	 * dropped. Blank lines are passed over, and the line each row starts on
+	 * is noted, for the list of skipped rows.
 	 *
 	 * @param mixed $file The uploaded file.
 	 *
 	 * @return array<int, array<string, string>>
 	 */
 	public function get_csv_file( $file ) {
-		$this->file = (string) $file;
-		$rows       = [];
-		$header     = null;
+		$this->file  = (string) $file;
+		$this->lines = [];
+		$rows        = [];
+		$header      = null;
+		$line        = 0;
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- a file read row by row, which WP_Filesystem cannot do: a cell may hold a line break.
 		$csv = is_file( $this->file ) && is_readable( $this->file ) ? fopen( $this->file, 'rb' ) : false;
@@ -71,6 +81,11 @@ class RowImport extends EDD_Batch_Import {
 		// No escape character: PHP's default is a backslash, which no
 		// spreadsheet writes, and a cell ending in one ran on into the next row.
 		while ( false !== ( $cells = fgetcsv( $csv, null, ',', '"', '' ) ) ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition
+			$start = $line + 1;
+
+			// A row takes a line, and one more for each line break inside its cells.
+			$line += 1 + substr_count( implode( '', $cells ), "\n" );
+
 			if ( [ null ] === $cells ) {
 				continue;
 			}
@@ -84,8 +99,9 @@ class RowImport extends EDD_Batch_Import {
 				continue;
 			}
 
-			$cells  = array_slice( array_pad( $cells, count( $header ), '' ), 0, count( $header ) );
-			$rows[] = array_combine( $header, $cells );
+			$cells         = array_slice( array_pad( $cells, count( $header ), '' ), 0, count( $header ) );
+			$rows[]        = array_combine( $header, $cells );
+			$this->lines[] = $start;
 		}
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- see above.
@@ -111,15 +127,17 @@ class RowImport extends EDD_Batch_Import {
 
 			// EDD deletes the file and says "Import complete"; with rows
 			// skipped, that is said here, with the list.
-			if ( [] !== $this->skipped() && function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) {
+			if ( [] !== $this->skipped() && wp_doing_ajax() ) {
 				$this->finish();
 			}
 
 			return false;
 		}
 
+		// A subclass that reads the file its own way notes no lines; its rows
+		// are counted on from the header, as if each took one line.
 		foreach ( array_slice( (array) $this->csv, $offset, $this->per_step, true ) as $index => $row ) {
-			$this->row( (array) $row, $index + 2 );
+			$this->row( (array) $row, $this->lines[ $index ] ?? $index + 2 );
 		}
 
 		return true;
@@ -129,7 +147,7 @@ class RowImport extends EDD_Batch_Import {
 	 * Hand one row, by field, to the importer.
 	 *
 	 * @param array<string, string> $row  The row, by column.
-	 * @param int                   $line Its line in the file (the header is 1).
+	 * @param int                   $line The line in the file it starts on.
 	 *
 	 * @return void
 	 */
@@ -145,7 +163,7 @@ class RowImport extends EDD_Batch_Import {
 		$result = call_user_func( $this->importer['process'], $values, $line );
 
 		if ( is_wp_error( $result ) ) {
-			$this->skip( $line, (string) ( $values[ $this->importer['name_field'] ?? 'name' ] ?? '' ), $result->get_error_message() );
+			$this->skip( $line, (string) ( $values['name'] ?? '' ), $result->get_error_message() );
 		}
 	}
 

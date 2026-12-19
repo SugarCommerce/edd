@@ -2,10 +2,6 @@
 /**
  * Downloads Class
  *
- * Handles custom column registration for Easy Digital Downloads products/downloads.
- * Since downloads are a custom post type, this class integrates with WordPress's
- * post column filters while maintaining EDD-specific functionality.
- *
  * @package     SugarCommerce\EDD
  * @copyright   Copyright (c) 2024, ArrayPress Limited
  * @license     GPL2+
@@ -17,142 +13,77 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\EDD\Tables;
 
-use SugarCommerce\EDD\Abstracts\Columns;
+use Exception;
+use SugarCommerce\Columns\Tables\Post;
 
 /**
- * Class Downloads
+ * Custom columns on EDD's Downloads list.
  *
- * Manages custom columns for EDD downloads/products in the WordPress admin.
+ *     Downloads::register( [
+ *         'sale_price' => [
+ *             'label'            => __( 'Sale Price', 'my-plugin' ),
+ *             'position'         => 'after:price',
+ *             'meta_key'         => '_my_sale_price',
+ *             'sortable'         => true,
+ *             'numeric'          => true,
+ *             'display_callback' => [ Columns::class, 'sale_price' ],
+ *         ],
+ *     ] );
  *
- * @package SugarCommerce\EDD
+ * The download post type's list, with two differences. EDD builds the list's
+ * headers afresh on `manage_edit-download_columns`, so the columns are added
+ * through EDD's own `edd_download_columns` filter instead of core's. And a
+ * column with no permission_callback needs `manage_shop_settings`.
+ *
+ * A display_callback is given the download id, or the meta value and the
+ * download id when the column names a meta_key.
  */
-class Downloads extends Columns {
+class Downloads extends Post {
 
 	/**
-	 * Object type for downloads.
+	 * What a user needs to see a column that has no permission_callback.
 	 *
 	 * @var string
 	 */
-	protected const string OBJECT_TYPE = 'download';
+	protected const string CAPABILITY = 'manage_shop_settings';
 
 	/**
-	 * Load the necessary hooks for custom columns.
+	 * Add columns to the Downloads list.
 	 *
-	 * Registers WordPress hooks for adding, sorting, and displaying custom download columns.
+	 * @param array    $columns Column key => configuration.
+	 * @param string[] $remove  Optional. EDD's own column keys to take off: price, sales, earnings and so on.
 	 *
-	 * @return void
+	 * @return self|null Null when a column key is not a non-empty string (logged to EDD's debug log).
 	 */
-	protected function load_hooks(): void {
-		add_filter( 'manage_edit-download_columns', [ $this, 'register_columns' ] );
-		add_filter( 'manage_edit-download_sortable_columns', [ $this, 'register_sortable_columns' ] );
-		add_action( 'manage_posts_custom_column', [ $this, 'render_column_content_wrapper' ], 10, 2 );
-		add_action( 'pre_get_posts', [ $this, 'sort_items' ] );
+	public static function register( array $columns, array $remove = [] ): ?self {
+		try {
+			return new self( $columns, $remove );
+		} catch ( Exception $e ) {
+			edd_debug_log( 'Download columns: ' . $e->getMessage(), true );
+
+			return null;
+		}
 	}
 
 	/**
-	 * Check if we are on the correct screen for custom columns.
+	 * Register columns for the Downloads list, and attach its hooks the first time.
 	 *
-	 * @return bool True if on the downloads screen, false otherwise.
+	 * @param array    $columns Column key => configuration.
+	 * @param string[] $remove  Optional. EDD's own column keys to take off.
+	 *
+	 * @throws Exception If a column key is not a non-empty string.
 	 */
-	/**
-	 * One meta value for this object type.
-	 *
-	 * The only thing that differed between the copies of the renderer this
-	 * replaced, which now lives in the base class.
-	 *
-	 * @param int|string|object $object_id The object, or its id.
-	 * @param string            $meta_key  The key.
-	 *
-	 * @return mixed
-	 */
-	protected function get_meta( $object_id, string $meta_key ) {
-		return get_post_meta( (int) $object_id, $meta_key, true );
-	}
-
-	protected function is_screen(): bool {
-		$screen = get_current_screen();
-
-		return $screen && $screen->post_type === 'download' && $screen->base === 'edit';
+	public function __construct( array $columns, array $remove = [] ) {
+		parent::__construct( $columns, 'download', $remove );
 	}
 
 	/**
-	 * Render the custom column content wrapper for downloads.
+	 * The filter EDD reads the Downloads list's headers through.
 	 *
-	 * @param string $column_name The name of the column.
-	 * @param int    $download_id The download ID.
-	 *
-	 * @return void
+	 * @return string
 	 */
-	public function render_column_content_wrapper( string $column_name, int $download_id ): void {
-		// A display_callback returns markup of its own, so the cell goes out
-		// through wp_kses_post(): links, badges and data attributes survive,
-		// script does not. The built-in cells are escaped already and pass
-		// through unchanged.
-		echo wp_kses_post( $this->render_column_content( '', $column_name, $download_id ) );
-	}
-
-	/**
-	 * Render the custom column content.
-	 *
-	 * @param string $value       The current value of the column.
-	 * @param string $column_name The name/key of the current column.
-	 * @param mixed  $download_id The download ID.
-	 *
-	 * @return string The rendered column content.
-	 */
-	public function render_column_content( string $value, string $column_name, $download_id ): string {
-		$column = $this->get_column_by_name( $column_name, $this->object_type );
-
-		if ( ! $column ) {
-			return $value;
-		}
-
-		return $this->render_custom_column_content( $download_id, $column );
-	}
-
-	/**
-	 * Sort the downloads based on custom columns.
-	 *
-	 * @param \WP_Query $query The query instance.
-	 *
-	 * @return void
-	 */
-	public function sort_items( $query ): void {
-		if ( ! is_admin() || ! $query->is_main_query() ) {
-			return;
-		}
-
-		$orderby = $query->get( 'orderby' );
-
-		// Ensure $orderby is a valid string before proceeding
-		if ( ! is_string( $orderby ) ) {
-			return;
-		}
-
-		$column = $this->get_column_by_name( $orderby, $this->object_type );
-
-		// Ensure the column exists and is sortable
-		if ( ! $column || ! $column['sortable'] ) {
-			return;
-		}
-
-		$meta_key     = $column['meta_key'] ?? '';
-		$sortby       = $column['sortby'] ?? '';
-		$sort_numeric = $column['numeric'] ?? false;
-
-		// Three ways to sort a column, in order of precedence: an explicit
-		// sortby wins, then a meta key, and failing both the column is taken
-		// to name a post property.
-		if ( ! empty( $sortby ) ) {
-			$query->set( 'orderby', $sortby );
-		} elseif ( ! empty( $meta_key ) ) {
-			$query->set( 'meta_key', $meta_key );
-			$query->set( 'orderby', $sort_numeric ? 'meta_value_num' : 'meta_value' );
-		} else {
-			// For numeric sorting without meta, assume ID
-			if ( $sort_numeric ) {
-				$query->set( 'orderby', 'ID' );
-			}
-		}
+	#[\Override]
+	protected function columns_hook(): string {
+		return 'edd_download_columns';
 	}
 }

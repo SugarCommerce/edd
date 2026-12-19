@@ -39,7 +39,6 @@ final class AbilitiesTest extends TestCase {
 
 		$GLOBALS['sugarcommerce_edd_options']   = [];
 		$GLOBALS['sugarcommerce_edd_abilities'] = [];
-		$GLOBALS['sugarcommerce_edd_notes']     = [];
 
 		Abilities::register(
 			'things',
@@ -65,7 +64,6 @@ final class AbilitiesTest extends TestCase {
 							'order' => [ 'type' => 'integer' ],
 						],
 						'required' => [ 'name' ],
-						'note'     => static fn ( array $input ): ?array => isset( $input['order'] ) ? [ $input['order'], 'order' ] : null,
 						'execute'  => static fn ( array $input ): array => [ 'name' => $input['name'] ],
 					],
 					'thing-delete' => [
@@ -93,7 +91,17 @@ final class AbilitiesTest extends TestCase {
 		$this->assertSame( ThingList::class, $list['thing-list'] );
 		$this->assertSame( ThingCreate::class, $list['thing-create'] );
 		$this->assertSame( ThingDelete::class, $list['thing-delete'] );
-		$this->assertSame( [ 'edd/thing-list', 'edd/thing-create', 'edd/thing-delete', 'edd/thing-wrong' ], Abilities::names( 'things' ) );
+	}
+
+	public function test_reset_forgets_the_hook_as_well_as_the_sets(): void {
+		Abilities::reset();
+		sugarcommerce_edd_reset();
+
+		$this->assertSame( [], Abilities::add( [] ) );
+
+		Abilities::register( 'other', [ 'abilities' => [] ] );
+
+		$this->assertCount( 1, sugarcommerce_edd_hooked( 'edd/abilities/registered' ), 'Registering after a reset hooks again.' );
 	}
 
 	public function test_a_write_on_a_read_class_is_left_off_so_it_cannot_dodge_the_switch(): void {
@@ -156,23 +164,50 @@ final class AbilitiesTest extends TestCase {
 		unset( $GLOBALS['edd_rc_test_caps'] );
 	}
 
-	public function test_a_write_needs_its_required_input_and_notes_the_order_it_changed(): void {
+	public function test_a_write_needs_its_required_input(): void {
 		$ability = new ThingCreate();
 
 		$this->assertSame( 'edd_ability_missing_input', $ability->execute( [] )->get_error_code() );
 		$this->assertSame( [ 'name' => 'A' ], $ability->execute( [ 'name' => 'A' ] ) );
-		$this->assertSame( [], $GLOBALS['sugarcommerce_edd_notes'], 'Nothing to note without an order.' );
+	}
 
-		$ability->execute(
+	public function test_the_input_schema_builds_on_edds(): void {
+		( new ThingCreate() )->register();
+		( new ThingDelete() )->register();
+
+		$create = $GLOBALS['sugarcommerce_edd_abilities']['edd/thing-create']['input_schema'];
+		$delete = $GLOBALS['sugarcommerce_edd_abilities']['edd/thing-delete']['input_schema'];
+
+		$this->assertSame( [ 'name' ], $create['required'] );
+		$this->assertArrayNotHasKey( 'default', $create, 'Something is required, so nothing is not a default.' );
+		$this->assertSame( [ 'name', 'order' ], array_keys( $create['properties'] ) );
+		$this->assertSame(
 			[
-				'name'  => 'B',
-				'order' => 12,
+				'type'                 => 'object',
+				'additionalProperties' => false,
+				'default'              => [],
+			],
+			$delete,
+			'No input: EDD\'s own empty object.'
+		);
+	}
+
+	public function test_a_definition_with_an_empty_capability_takes_the_sets(): void {
+		Abilities::register(
+			'things',
+			[
+				'capability' => 'manage_things',
+				'abilities'  => [
+					'thing-list' => [
+						'class'      => ThingList::class,
+						'kind'       => 'read',
+						'capability' => '',
+					],
+				],
 			]
 		);
 
-		$this->assertSame( 12, $GLOBALS['sugarcommerce_edd_notes'][0]['object_id'] );
-		$this->assertSame( 'order', $GLOBALS['sugarcommerce_edd_notes'][0]['object_type'] );
-		$this->assertStringContainsString( 'edd/thing-create', $GLOBALS['sugarcommerce_edd_notes'][0]['content'] );
+		$this->assertSame( 'manage_things', Abilities::definitions( 'things' )['thing-list']['capability'] );
 	}
 
 	public function test_a_destroy_is_destructive_with_its_own_capability(): void {

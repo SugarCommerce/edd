@@ -1,10 +1,6 @@
 <?php
 /**
- * Registering a custom log view.
- *
- * register() answers with a bool rather than throwing, so a view rejected for a
- * missing argument disappears without a word. These tests pin which arguments
- * are actually required, and that a rejected view leaves nothing behind.
+ * Views added to EDD's Tools > Logs.
  *
  * @package SugarCommerce\EDD
  */
@@ -13,10 +9,9 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\EDD\Tests;
 
-use SugarCommerce\EDD\LogViewsManager;
+use SugarCommerce\EDD\LogViews;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use ReflectionProperty;
 
 /**
  * Class LogViewsTest
@@ -24,7 +19,25 @@ use ReflectionProperty;
 final class LogViewsTest extends TestCase {
 
 	/**
-	 * A complete configuration.
+	 * Start with no views, hooks or request.
+	 */
+	protected function setUp(): void {
+		parent::setUp();
+		sugarcommerce_edd_reset();
+		LogViews::reset();
+	}
+
+	/**
+	 * Clear the request and the capabilities.
+	 */
+	protected function tearDown(): void {
+		unset( $_GET['edd-action'], $_POST['edd-action'], $GLOBALS['edd_rc_test_caps'] );
+
+		parent::tearDown();
+	}
+
+	/**
+	 * A complete view.
 	 *
 	 * @return array
 	 */
@@ -38,54 +51,48 @@ final class LogViewsTest extends TestCase {
 	}
 
 	/**
-	 * A fresh manager.
-	 *
-	 * @return LogViewsManager
-	 */
-	private function manager(): LogViewsManager {
-		return new LogViewsManager();
-	}
-
-	/**
-	 * Read the stored views.
-	 *
-	 * @param LogViewsManager $manager The manager.
+	 * The views EDD's dropdown would list.
 	 *
 	 * @return array
 	 */
-	private function stored( LogViewsManager $manager ): array {
-		return (array) ( new ReflectionProperty( $manager, 'views' ) )->getValue( $manager );
+	private function listed(): array {
+		return LogViews::add_to_list( [ 'file_downloads' => 'File Downloads' ] );
 	}
 
 	/**
-	 * A complete configuration registers.
+	 * A complete view joins EDD's own in the dropdown, and is drawn on its
+	 * own action.
 	 */
-	public function test_a_complete_view_registers(): void {
-		$this->assertTrue( $this->manager()->register( $this->valid() ) );
+	public function test_a_view_joins_edds_list(): void {
+		LogViews::register( $this->valid() );
+
+		$this->assertSame( [ 'file_downloads' => 'File Downloads', 'product_notes' => 'Product Notes' ], $this->listed() );
+		$this->assertCount( 1, sugarcommerce_edd_hooked( 'edd_log_views' ) );
+		$this->assertCount( 1, sugarcommerce_edd_hooked( 'edd_logs_view_product_notes' ) );
 	}
 
 	/**
-	 * Each required argument is genuinely required.
+	 * Each required setting is required: the view is reported and left out.
 	 *
-	 * @param string $drop The argument to remove.
+	 * @param string $drop The setting to leave out.
 	 */
-	#[DataProvider( 'requiredArguments' )]
-	public function test_every_required_argument_is_required( string $drop ): void {
-		$args = $this->valid();
-		unset( $args[ $drop ] );
+	#[DataProvider( 'requiredSettings' )]
+	public function test_every_required_setting_is_required( string $drop ): void {
+		$view = $this->valid();
+		unset( $view[ $drop ] );
 
-		$manager = $this->manager();
+		LogViews::register( $view );
 
-		$this->assertFalse( $manager->register( $args ), "'{$drop}' should be required." );
-		$this->assertSame( [], $this->stored( $manager ), 'A rejected view must not be stored.' );
+		$this->assertCount( 1, $GLOBALS['sugarcommerce_edd']['wrong'], "'{$drop}' should be required." );
+		$this->assertSame( [ 'file_downloads' => 'File Downloads' ], $this->listed() );
 	}
 
 	/**
-	 * The required arguments.
+	 * The required settings.
 	 *
 	 * @return array
 	 */
-	public static function requiredArguments(): array {
+	public static function requiredSettings(): array {
 		return [
 			'id'         => [ 'id' ],
 			'title'      => [ 'title' ],
@@ -95,93 +102,59 @@ final class LogViewsTest extends TestCase {
 	}
 
 	/**
-	 * An empty string counts as missing, not as a value.
+	 * Two views share the dropdown's filter; the same id again replaces the
+	 * first, and is drawn by one action still.
 	 */
-	public function test_an_empty_string_is_treated_as_missing(): void {
-		$args       = $this->valid();
-		$args['id'] = '';
+	public function test_views_share_one_filter_and_an_id_replaces(): void {
+		LogViews::register( $this->valid() );
+		LogViews::register( [ 'id' => 'other' ] + $this->valid() );
+		LogViews::register( [ 'title' => 'Renamed' ] + $this->valid() );
 
-		$this->assertFalse( $this->manager()->register( $args ) );
+		$this->assertCount( 1, sugarcommerce_edd_hooked( 'edd_log_views' ) );
+		$this->assertCount( 1, sugarcommerce_edd_hooked( 'edd_logs_view_product_notes' ) );
+		$this->assertSame( 'Renamed', $this->listed()['product_notes'] );
+		$this->assertArrayHasKey( 'other', $this->listed() );
 	}
 
 	/**
-	 * The capability defaults rather than being left empty.
+	 * By default the view needs what the Tools screen needs,
+	 * manage_shop_settings: someone who may only view reports sees nothing.
 	 *
-	 * An empty capability passed to current_user_can() is not a permissive
-	 * default, it is an unpredictable one.
+	 * Were the check passed, the view would load EDD's list table files,
+	 * which are not here, and the test would fail on them.
 	 */
-	public function test_the_capability_defaults(): void {
-		$manager = $this->manager();
-		$manager->register( $this->valid() );
+	public function test_the_view_needs_manage_shop_settings(): void {
+		LogViews::register( $this->valid() );
+		$GLOBALS['edd_rc_test_caps'] = [ 'view_shop_reports', 'edit_shop_payments' ];
 
-		$this->assertSame( 'view_shop_reports', $this->stored( $manager )['product_notes']['capability'] );
+		$this->expectOutputString( '' );
+		LogViews::show( 'product_notes' );
 	}
 
 	/**
-	 * A supplied capability is kept.
+	 * A request carrying edd-action is EDD's dispatcher, not the Tools
+	 * screen, and is refused even for a store manager, as EDD refuses it.
 	 */
-	public function test_a_supplied_capability_is_kept(): void {
-		$manager = $this->manager();
-		$manager->register( array_merge( $this->valid(), [ 'capability' => 'edit_shop_payments' ] ) );
+	public function test_a_request_with_an_edd_action_is_refused(): void {
+		LogViews::register( $this->valid() );
+		$GLOBALS['edd_rc_test_caps'] = [ 'manage_shop_settings' ];
 
-		$this->assertSame( 'edit_shop_payments', $this->stored( $manager )['product_notes']['capability'] );
-	}
+		foreach ( [ '_GET', '_POST' ] as $source ) {
+			$GLOBALS[ $source ]['edd-action'] = 'anything';
 
-	/**
-	 * Registered views reach EDD's list, keyed by id and labelled by title.
-	 */
-	public function test_views_are_handed_to_edd(): void {
-		$manager = $this->manager();
-		$manager->register( $this->valid() );
+			LogViews::show( 'product_notes' );
 
-		$views = $manager->register_views_with_edd( [ 'file_downloads' => 'File Downloads' ] );
-
-		$this->assertSame( 'File Downloads', $views['file_downloads'], "EDD's own views must survive." );
-		$this->assertSame( 'Product Notes', $views['product_notes'] );
-	}
-
-	/**
-	 * A view is printed by EDD's own Logs::render_page(): the function this
-	 * used to call is gone from EDD, and calling it was a fatal error.
-	 */
-	public function test_a_view_is_printed_by_edd_tools_logs(): void {
-		if ( ! class_exists( 'EDD\\Admin\\Tools\\Logs' ) ) {
-			eval( 'namespace EDD\\Admin\\Tools; class Logs { public static array $calls = []; public static function render_page( $table, string $tag = "" ): void { self::$calls[] = [ $table, $tag ]; } }' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged
+			unset( $GLOBALS[ $source ]['edd-action'] );
 		}
 
-		$table = new \stdClass();
-		\SugarCommerce\EDD\LogViewsManager::render( $table, 'product_notes' );
-
-		$this->assertSame( [ [ $table, 'product_notes' ] ], \EDD\Admin\Tools\Logs::$calls );
+		$this->expectOutputString( '' );
 	}
 
 	/**
-	 * Two views can coexist.
+	 * A view nobody registered draws nothing.
 	 */
-	public function test_two_views_coexist(): void {
-		$manager = $this->manager();
-		$manager->register( $this->valid() );
-		$manager->register( [
-			'id'         => 'other',
-			'title'      => 'Other',
-			'class_name' => 'Other_Table',
-			'file'       => 'tables/class-other.php',
-		] );
-
-		$this->assertCount( 2, $manager->register_views_with_edd( [] ) );
-	}
-
-	/**
-	 * Registering the same id twice replaces rather than duplicating.
-	 */
-	public function test_the_same_id_replaces(): void {
-		$manager = $this->manager();
-		$manager->register( $this->valid() );
-		$manager->register( array_merge( $this->valid(), [ 'title' => 'Renamed' ] ) );
-
-		$views = $manager->register_views_with_edd( [] );
-
-		$this->assertCount( 1, $views );
-		$this->assertSame( 'Renamed', $views['product_notes'] );
+	public function test_an_unknown_view_draws_nothing(): void {
+		$this->expectOutputString( '' );
+		LogViews::show( 'nothing_here' );
 	}
 }

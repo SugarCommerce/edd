@@ -49,16 +49,6 @@ use WP_Error;
 class Settings {
 
 	/**
-	 * The field types that store nothing.
-	 *
-	 * The same list as EDD's edd_get_non_setting_types(), which is not loaded
-	 * on every request this class is.
-	 *
-	 * @var string[]
-	 */
-	private const NON_SETTING_TYPES = [ 'header', 'descriptive_text', 'hook' ];
-
-	/**
 	 * Every registered section, keyed "{tab}-{section}".
 	 *
 	 * @var array<string, self>
@@ -197,7 +187,9 @@ class Settings {
 	/**
 	 * The setting ids registered, for a section, a tab or everything.
 	 *
-	 * Headers, descriptive text and hooks store nothing and are not listed.
+	 * Fields that store nothing -- EDD's edd_get_non_setting_types(): headers,
+	 * descriptive text and hooks -- are not listed.
+	 *
 	 * The list is what this request registered: an uninstall script, which
 	 * loads none of the plugin, still has to write its keys out (and can
 	 * check them against this list in a test).
@@ -208,7 +200,8 @@ class Settings {
 	 * @return string[]
 	 */
 	public static function keys( string $tab = '', string $section = '' ): array {
-		$keys = [];
+		$keys          = [];
+		$store_nothing = edd_get_non_setting_types();
 
 		foreach ( self::$registry as $instance ) {
 			if ( '' !== $tab && $instance->tab !== $tab ) {
@@ -220,25 +213,13 @@ class Settings {
 			}
 
 			foreach ( $instance->fields as $key => $field ) {
-				if ( ! in_array( $field['type'] ?? 'text', self::NON_SETTING_TYPES, true ) ) {
+				if ( ! in_array( $field['type'] ?? 'text', $store_nothing, true ) ) {
 					$keys[] = (string) $key;
 				}
 			}
 		}
 
 		return $keys;
-	}
-
-	/**
-	 * A registered section.
-	 *
-	 * @param string $tab     The tab's id.
-	 * @param string $section The section's id.
-	 *
-	 * @return self|null
-	 */
-	public static function get( string $tab, string $section ): ?self {
-		return self::$registry[ $tab . '-' . $section ] ?? null;
 	}
 
 	/**
@@ -256,15 +237,6 @@ class Settings {
 		add_filter( self::sections_hook( $tab ), [ $this, 'add_section' ], $priority );
 		add_filter( 'edd_settings_' . $tab, [ $this, 'add_fields' ], $priority );
 		add_filter( 'edd_settings_' . $tab . '-' . $section . '_sanitize', [ $this, 'sanitize' ], $priority );
-	}
-
-	/**
-	 * The fields, keyed by setting id, as handed to EDD.
-	 *
-	 * @return array<string, array>
-	 */
-	public function get_fields(): array {
-		return $this->fields;
 	}
 
 	/**
@@ -352,7 +324,7 @@ class Settings {
 	 *
 	 * @return mixed The value to save, or null to leave it out.
 	 */
-	public static function sanitize_by_type( $value, array $field ) {
+	private static function sanitize_by_type( $value, array $field ) {
 		switch ( $field['type'] ?? 'text' ) {
 			case 'number':
 				return self::sanitize_number( $value, $field );

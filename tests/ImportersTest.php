@@ -124,10 +124,7 @@ namespace SugarCommerce\EDD\Tests {
 					'fields'   => [
 						'id'     => 'Id',
 						'name'   => 'Name',
-						'amount' => [
-							'label'  => 'Amount',
-							'column' => 'Price',
-						],
+						'amount' => 'Amount',
 					],
 					'process'  => static function ( array $row, int $line ) {
 						self::$rows[ $line ] = $row;
@@ -163,7 +160,7 @@ namespace SugarCommerce\EDD\Tests {
 			$this->assertStringContainsString( 'class="edd-import-form edd-import-export-form"', $html );
 			$this->assertStringContainsString( 'name="edd-import-class" value="SugarCommerce_EDD_Test_Rules_Import"', $html );
 			$this->assertStringContainsString( 'name="edd-import-field[name]" class="edd-import-csv-column" data-field="name"', $html );
-			$this->assertStringContainsString( 'name="edd-import-field[amount]" class="edd-import-csv-column" data-field="Price"', $html );
+			$this->assertStringContainsString( '<td>Amount</td>', $html );
 			$this->assertStringContainsString( '<h2 class="hndle"><span>Import Rules</span></h2>', $html );
 
 			$GLOBALS['edd_rc_test_caps'] = [ 'view_shop_reports' ];
@@ -214,6 +211,32 @@ namespace SugarCommerce\EDD\Tests {
 			$this->assertStringContainsString( '<li>Line 3: Give it a name.</li>', $message );
 
 			unlink( $file );
+		}
+
+		/**
+		 * A skipped row is reported on the line it starts on in the file:
+		 * a cell over two lines and a blank line come before it here, so
+		 * its place among the rows would say line 3.
+		 */
+		public function test_a_skipped_row_is_reported_on_its_line_in_the_file(): void {
+			$this->register();
+
+			$file = tempnam( sys_get_temp_dir(), 'csv' );
+			file_put_contents( $file, "\nid,name,Price\n1,\"Two\r\nlines\",2\n\n2,,3\n" );
+
+			$import = new \SugarCommerce_EDD_Test_Rules_Import( $file, 1 );
+			$import->map_fields(
+				[
+					'id'   => 'id',
+					'name' => 'name',
+				]
+			);
+
+			unlink( $file );
+
+			$this->assertTrue( $import->process_step() );
+			$this->assertSame( [ 3, 6 ], array_keys( self::$rows ) );
+			$this->assertStringContainsString( '<li>Line 6: Give it a name.</li>', $import->message() );
 		}
 
 		/**

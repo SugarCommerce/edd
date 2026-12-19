@@ -30,7 +30,7 @@ namespace SugarCommerce\EDD;
  *         'file'     => __DIR__ . '/includes/class-batch-import-rules.php',
  *         'title'    => __( 'Import Rules', 'my-plugin' ),
  *         'fields'   => [ 'id' => __( 'Id', 'my-plugin' ), 'name' => __( 'Name', 'my-plugin' ) ],
- *         'process'  => [ Rules::class, 'import' ], // ( array $row ): mixed|WP_Error
+ *         'process'  => [ Rules::class, 'import' ], // ( array $row, int $line ): mixed|WP_Error
  *         'list_url' => admin_url( 'edit.php?post_type=download&page=my-rules' ),
  *         'label'    => __( 'rules', 'my-plugin' ),
  *     ] );
@@ -60,17 +60,17 @@ final class Importers {
 	 * @param string               $class_name The batch class, with no namespace.
 	 * @param array<string, mixed> $args       {
 	 *     @type string   $file        The file that declares the class. Required.
-	 *     @type callable $process     Takes one row, `[ field => value ]` with the fields the
-	 *                                 owner matched (and the line it was on), and returns a
-	 *                                 WP_Error when the row is not imported. Required.
-	 *     @type array    $fields      The fields to match columns to: `[ key => label ]`, the
-	 *                                 column of the same name chosen for each at first; or
-	 *                                 `[ key => [ 'label' => …, 'column' => … ] ]` for another.
+	 *     @type callable $process     Called with one row, `[ field => value ]` for the fields
+	 *                                 the owner matched, and the line in the file the row
+	 *                                 starts on. Returns a WP_Error when the row is not
+	 *                                 imported; a row's `name` field, when it has one, names
+	 *                                 it in the list of skipped rows. Required.
+	 *     @type array    $fields      The fields to match columns to, `[ key => label ]`: the
+	 *                                 file's column named `key` is chosen for each at first.
 	 *     @type string   $title       The box's heading.
 	 *     @type string   $description What the box says under it.
 	 *     @type string   $label       What was imported, for "View imported …".
 	 *     @type string   $list_url    Where "View imported …" goes.
-	 *     @type string   $name_field  The field that names a row in the list of skipped ones.
 	 *     @type int      $per_step    Rows a step. Default 20.
 	 *     @type string   $capability  Who may import. Default manage_shop_settings.
 	 * }
@@ -89,7 +89,6 @@ final class Importers {
 				'description' => '',
 				'label'       => '',
 				'list_url'    => '',
-				'name_field'  => 'name',
 				'per_step'    => 20,
 				'capability'  => 'manage_shop_settings',
 			],
@@ -195,14 +194,12 @@ final class Importers {
 							</thead>
 							<tbody>
 							<?php
-							foreach ( (array) $importer['fields'] as $key => $field ) :
-								$label  = is_array( $field ) ? (string) ( $field['label'] ?? $key ) : (string) $field;
-								$column = is_array( $field ) ? (string) ( $field['column'] ?? $key ) : (string) $key;
+							foreach ( (array) $importer['fields'] as $key => $label ) :
 								?>
 								<tr>
-									<td><?php echo esc_html( $label ); ?></td>
+									<td><?php echo esc_html( (string) $label ); ?></td>
 									<td>
-										<select name="edd-import-field[<?php echo esc_attr( (string) $key ); ?>]" class="edd-import-csv-column" data-field="<?php echo esc_attr( $column ); ?>">
+										<select name="edd-import-field[<?php echo esc_attr( (string) $key ); ?>]" class="edd-import-csv-column" data-field="<?php echo esc_attr( (string) $key ); ?>">
 											<option value=""><?php esc_html_e( '- Ignore this field -', 'sugarcommerce' ); ?></option>
 										</select>
 									</td>
