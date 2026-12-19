@@ -26,24 +26,37 @@ use EDD\Stats as EDD_Stats;
 class Stats {
 
 	/**
-	 * Get date range from EDD preset.
+	 * A date range preset as a `date_created_query` for EDD's order query.
 	 *
-	 * @param string $range The range key (today, this_week, last_month, etc.).
+	 * EDD\Stats resolves a `range` itself; the order query takes dates. The
+	 * Reports functions that resolve a preset are loaded by EDD\Stats and the
+	 * admin report screens, not on a front-end request, so they are loaded
+	 * here first. A preset EDD does not offer is no limit, as EDD\Stats reads
+	 * one.
 	 *
-	 * @return array{start: string, end: string} Date range in MySQL format (UTC).
+	 * @param string|null $range The preset (today, this_week, last_month...).
+	 *
+	 * @return array{after?: string, before?: string, inclusive?: bool} UTC.
 	 */
-	public static function get_date_range( string $range ): array {
-		// Reports\ functions are loaded by EDD\Stats and the admin report
-		// screens, not on a front-end request.
-		if ( ! function_exists( 'EDD\Reports\parse_dates_for_range' ) && defined( 'EDD_PLUGIN_DIR' ) ) {
-			require_once EDD_PLUGIN_DIR . 'includes/reports/reports-functions.php';
+	private static function date_created_query( ?string $range ): array {
+		if ( ! $range ) {
+			return [];
+		}
+
+		if ( ! function_exists( 'EDD\Reports\parse_dates_for_range' ) ) {
+			Reports\Init::bootstrap();
+		}
+
+		if ( ! array_key_exists( $range, Reports\get_dates_filter_options() ) ) {
+			return [];
 		}
 
 		$dates = Reports\parse_dates_for_range( $range );
 
 		return [
-			'start' => $dates['start']->format( 'Y-m-d H:i:s' ),
-			'end'   => $dates['end']->format( 'Y-m-d H:i:s' ),
+			'after'     => $dates['start']->format( 'Y-m-d H:i:s' ),
+			'before'    => $dates['end']->format( 'Y-m-d H:i:s' ),
+			'inclusive' => true,
 		];
 	}
 
@@ -88,7 +101,11 @@ class Stats {
 	 * ------------------------------------------------------------------------ */
 
 	/**
-	 * Get customer lifetime value.
+	 * What a customer spent, within a date range preset.
+	 *
+	 * Orders in EDD's gross statuses, as EDD_Customer sums purchase_value:
+	 * an unpaid or failed order is no spend. A refund is its own order in
+	 * those statuses, with a negative total, so it takes its amount back off.
 	 *
 	 * @param int         $customer_id The customer ID.
 	 * @param string|null $range       Optional date range preset.
@@ -96,14 +113,23 @@ class Stats {
 	 * @return float
 	 */
 	public static function get_customer_lifetime_value( int $customer_id, ?string $range = null ): float {
-		$args  = self::apply_date_range( [ 'customer' => $customer_id ], $range );
+		$args  = self::apply_date_range(
+			[
+				'customer' => $customer_id,
+				'status'   => edd_get_gross_order_statuses(),
+			],
+			$range
+		);
 		$stats = self::create( $args );
 
 		return (float) $stats->get_customer_lifetime_value();
 	}
 
 	/**
-	 * Get customer order count.
+	 * How many orders a customer placed, within a date range preset.
+	 *
+	 * Sales in EDD's net statuses, as EDD_Customer counts purchase_count:
+	 * an unpaid order is not an order yet, and a refund is not another one.
 	 *
 	 * @param int         $customer_id The customer ID.
 	 * @param string|null $range       Optional date range preset.
@@ -111,25 +137,19 @@ class Stats {
 	 * @return int
 	 */
 	public static function get_customer_order_count( int $customer_id, ?string $range = null ): int {
-		$args  = self::apply_date_range( [ 'customer' => $customer_id ], $range );
-		$stats = self::create( $args );
+		$args = [
+			'customer_id' => $customer_id,
+			'type'        => 'sale',
+			'status__in'  => edd_get_net_order_statuses(),
+		];
 
-		return (int) $stats->get_customer_order_count();
-	}
+		$dates = self::date_created_query( $range );
 
-	/**
-	 * Get customer refund count.
-	 *
-	 * @param int         $customer_id The customer ID.
-	 * @param string|null $range       Optional date range preset.
-	 *
-	 * @return int
-	 */
-	public static function get_customer_refund_count( int $customer_id, ?string $range = null ): int {
-		$args  = self::apply_date_range( [ 'customer' => $customer_id ], $range );
-		$stats = self::create( $args );
+		if ( [] !== $dates ) {
+			$args['date_created_query'] = $dates;
+		}
 
-		return (int) $stats->get_order_refund_count();
+		return (int) edd_count_orders( $args );
 	}
 
 	/** -------------------------------------------------------------------------
@@ -275,13 +295,23 @@ class Stats {
 	/**
 	 * Get discount usage count.
 	 *
-	 * @param string      $discount_code The discount code.
+	 * EDD\Stats narrows to a code whenever one is set, so an empty code is
+	 * left out rather than passed: set, it counted the uses of a code
+	 * called "", which is none.
+	 *
+	 * @param string      $discount_code The discount code; empty for every discount.
 	 * @param string|null $range         Optional date range preset.
 	 *
 	 * @return int
 	 */
 	public static function get_discount_usage_count( string $discount_code, ?string $range = null ): int {
-		$args  = self::apply_date_range( [ 'discount_code' => $discount_code ], $range );
+		$args = [];
+
+		if ( '' !== $discount_code ) {
+			$args['discount_code'] = $discount_code;
+		}
+
+		$args  = self::apply_date_range( $args, $range );
 		$stats = self::create( $args );
 
 		return (int) $stats->get_discount_usage_count();

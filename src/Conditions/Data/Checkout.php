@@ -15,8 +15,6 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\EDD\Conditions\Data;
 
-use SugarCommerce\EDD\Conditions\Data\Address;
-
 /**
  * Class Checkout
  *
@@ -190,28 +188,31 @@ class Checkout {
 	}
 
 	/**
-	 * Get the discount code entered at checkout.
+	 * The discount codes applied to the cart, as EDD holds them.
 	 *
-	 * @param array $args The condition arguments.
+	 * Not the posted discount field: EDD's checkout applies a code as it is
+	 * entered and empties the field, so the form rarely carried one, and a
+	 * code typed but never applied is one EDD itself refuses or applies on
+	 * submit. More than one code, where the store allows it, reads as one
+	 * comma-separated string.
 	 *
 	 * @return string
 	 */
-	public static function get_discount_code( array $args ): string {
-		return self::posted( $args, [
-			'edd-discount',
-			'edd_discount',
-		] );
+	public static function get_discount_code(): string {
+		if ( ! function_exists( 'edd_get_cart_discounts' ) ) {
+			return '';
+		}
+
+		return implode( ', ', array_filter( array_map( 'strval', (array) edd_get_cart_discounts() ) ) );
 	}
 
 	/**
-	 * Whether a discount code was entered at checkout.
-	 *
-	 * @param array $args The condition arguments.
+	 * Whether a discount code is applied at checkout.
 	 *
 	 * @return bool
 	 */
-	public static function has_discount_code( array $args ): bool {
-		return '' !== self::get_discount_code( $args );
+	public static function has_discount_code(): bool {
+		return '' !== self::get_discount_code();
 	}
 
 	/**
@@ -261,6 +262,7 @@ class Checkout {
 
 		return sanitize_text_field( wp_unslash( (string) $value ) );
 	}
+
 	/** -------------------------------------------------------------------------
 	 * Form heuristics
 	 * ------------------------------------------------------------------------ */

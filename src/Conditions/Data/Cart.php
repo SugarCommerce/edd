@@ -15,7 +15,6 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\EDD\Conditions\Data;
 
-use SugarCommerce\EDD\Conditions\Data\Address;
 /**
  * Class Cart
  *
@@ -134,19 +133,7 @@ class Cart {
 			return [];
 		}
 
-		$contents = edd_get_cart_contents();
-
-		if ( empty( $contents ) ) {
-			return [];
-		}
-
-		// Every product at once: one query for the cart, rather than one per
-		// line -- wp_get_object_terms() is not cached, so a twelve-line cart
-		// asked twelve times.
-		$ids   = array_values( array_unique( array_map( 'intval', array_column( $contents, 'id' ) ) ) );
-		$terms = wp_get_object_terms( $ids, $taxonomy, [ 'fields' => 'ids' ] );
-
-		return is_array( $terms ) ? array_values( array_unique( array_map( 'intval', $terms ) ) ) : [];
+		return Product::get_term_ids_of( array_column( (array) edd_get_cart_contents(), 'id' ), $taxonomy );
 	}
 
 	/**
@@ -354,8 +341,7 @@ class Cart {
 	 * @return int
 	 */
 	public static function get_unique_product_count(): int {
-		$product_ids = self::get_product_ids();
-		return count( array_unique( $product_ids ) );
+		return count( self::get_product_ids() );
 	}
 
 	/**
@@ -515,6 +501,7 @@ class Cart {
 
 		return empty( $ages ) ? 0.0 : round( max( $ages ), 2 );
 	}
+
 	/** -------------------------------------------------------------------------
 	 * Item prices
 	 * ------------------------------------------------------------------------ */
@@ -564,6 +551,7 @@ class Cart {
 
 		return [] === $prices ? null : max( $prices );
 	}
+
 	/**
 	 * Median age, in days, of the products in the cart.
 	 *

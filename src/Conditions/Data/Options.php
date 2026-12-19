@@ -102,7 +102,7 @@ class Options {
 	}
 
 	/**
-	 * Get country options.
+	 * Get product type options.
 	 *
 	 * @return array<array{value: string, label: string}>
 	 */

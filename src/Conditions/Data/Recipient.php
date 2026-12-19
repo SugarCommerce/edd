@@ -26,6 +26,14 @@ use SugarCommerce\Conditions\Helpers\Parse;
 class Recipient {
 
 	/**
+	 * The commission statuses that mean earned, as EDD Commissions' own
+	 * reports count them: paid and unpaid, not revoked.
+	 *
+	 * @var string[]
+	 */
+	private const EARNED = [ 'paid', 'unpaid' ];
+
+	/**
 	 * Get user ID from args or current user.
 	 *
 	 * @param array $args The condition arguments.
@@ -99,7 +107,11 @@ class Recipient {
 	 * ------------------------------------------------------------------------ */
 
 	/**
-	 * Get total sales count.
+	 * How many commissions the recipient has earned: paid and unpaid, not
+	 * revoked.
+	 *
+	 * eddc_count_user_commissions() counts unpaid ones unless told otherwise,
+	 * so a recipient who had been paid used to read as having no sales.
 	 *
 	 * @param array $args The condition arguments.
 	 *
@@ -112,7 +124,7 @@ class Recipient {
 			return 0;
 		}
 
-		return (int) eddc_count_user_commissions( $user_id );
+		return (int) eddc_count_user_commissions( $user_id, self::EARNED );
 	}
 
 	/**
@@ -196,7 +208,8 @@ class Recipient {
 	}
 
 	/**
-	 * Check if user is a vendor.
+	 * Whether the user is a vendor: someone who has earned a commission, or,
+	 * without EDD Commissions, someone with a rate of their own.
 	 *
 	 * @param array $args The condition arguments.
 	 *
@@ -209,9 +222,8 @@ class Recipient {
 			return false;
 		}
 
-		// Check if user has any commissions
 		if ( function_exists( 'eddc_count_user_commissions' ) ) {
-			return eddc_count_user_commissions( $user_id ) > 0;
+			return eddc_count_user_commissions( $user_id, self::EARNED ) > 0;
 		}
 
 		// Fallback: check user meta for vendor rate
@@ -221,9 +233,11 @@ class Recipient {
 	}
 
 	/**
-	 * Get effective commission rate for user.
+	 * The recipient's own commission rate, or the store's default without
+	 * one.
 	 *
-	 * Uses eddc_get_recipient_rate() which checks user rate, then falls back to global.
+	 * eddc_get_recipient_rate() takes a download first and the user second;
+	 * with no download it reads the user's rate, then the default.
 	 *
 	 * @param array $args The condition arguments.
 	 *
@@ -236,6 +250,6 @@ class Recipient {
 			return 0.0;
 		}
 
-		return (float) eddc_get_recipient_rate( $user_id );
+		return (float) eddc_get_recipient_rate( 0, $user_id );
 	}
 }

@@ -16,7 +16,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\EDD\Conditions\Data;
 
 use SugarCommerce\EDD\Conditions\Data\Customer as CustomerHelper;
-use SugarCommerce\EDD\Conditions\Data\Address;
 use SugarCommerce\Conditions\Helpers\DateTime;
 use SugarCommerce\Conditions\Helpers\Parse;
 use EDD\Orders\Order as EDD_Order;
@@ -200,22 +199,9 @@ class Order {
 	 * @return array<int>
 	 */
 	public static function get_product_ids( array $args ): array {
-		$order_id = self::get_id( $args );
+		$order = self::get( $args );
 
-		if ( ! $order_id || ! function_exists( 'edd_get_order_items' ) ) {
-			return [];
-		}
-
-		$items = edd_get_order_items( [
-			'order_id' => $order_id,
-			'number'   => 999,
-		] );
-
-		if ( empty( $items ) ) {
-			return [];
-		}
-
-		return array_unique( array_column( $items, 'product_id' ) );
+		return $order ? array_unique( array_column( (array) $order->get_items(), 'product_id' ) ) : [];
 	}
 
 	/**
@@ -227,20 +213,7 @@ class Order {
 	 * @return array<int>
 	 */
 	public static function get_term_ids( array $args, string $taxonomy ): array {
-		$product_ids = self::get_product_ids( $args );
-
-		if ( empty( $product_ids ) ) {
-			return [];
-		}
-
-		$term_ids = [];
-
-		foreach ( $product_ids as $product_id ) {
-			$terms    = wp_get_object_terms( $product_id, $taxonomy, [ 'fields' => 'ids' ] );
-			$term_ids = array_merge( $term_ids, is_array( $terms ) ? $terms : [] );
-		}
-
-		return array_unique( $term_ids );
+		return Product::get_term_ids_of( self::get_product_ids( $args ), $taxonomy );
 	}
 
 	/**
@@ -273,19 +246,14 @@ class Order {
 	 * @return int
 	 */
 	public static function get_item_count( array $args ): int {
-		$order_id = self::get_id( $args );
+		$order = self::get( $args );
 
-		if ( ! $order_id || ! function_exists( 'edd_get_order_items' ) ) {
+		if ( ! $order ) {
 			return 0;
 		}
 
-		$items = edd_get_order_items( [
-			'order_id' => $order_id,
-			'number'   => 999,
-		] );
-
 		// Quantities, not rows, so an order and the cart it came from agree.
-		return (int) array_sum( array_map( static fn( $item ) => max( 1, (int) ( $item->quantity ?? 1 ) ), (array) $items ) );
+		return (int) array_sum( array_map( static fn( $item ) => max( 1, (int) ( $item->quantity ?? 1 ) ), (array) $order->get_items() ) );
 	}
 
 	/** -------------------------------------------------------------------------
@@ -300,15 +268,7 @@ class Order {
 	 * @return string
 	 */
 	public static function get_country( array $args ): string {
-		$order = self::get( $args );
-
-		if ( ! $order ) {
-			return '';
-		}
-
-		$address = $order->get_address();
-
-		return $address ? $address->country : '';
+		return (string) ( self::address( $args )?->country ?? '' );
 	}
 
 	/**
@@ -319,15 +279,7 @@ class Order {
 	 * @return string
 	 */
 	public static function get_region( array $args ): string {
-		$order = self::get( $args );
-
-		if ( ! $order ) {
-			return '';
-		}
-
-		$address = $order->get_address();
-
-		return $address ? $address->region : '';
+		return (string) ( self::address( $args )?->region ?? '' );
 	}
 
 	/**
@@ -338,15 +290,7 @@ class Order {
 	 * @return string
 	 */
 	public static function get_city( array $args ): string {
-		$order = self::get( $args );
-
-		if ( ! $order ) {
-			return '';
-		}
-
-		$address = $order->get_address();
-
-		return $address ? $address->city : '';
+		return (string) ( self::address( $args )?->city ?? '' );
 	}
 
 	/**
@@ -357,15 +301,7 @@ class Order {
 	 * @return string
 	 */
 	public static function get_postcode( array $args ): string {
-		$order = self::get( $args );
-
-		if ( ! $order ) {
-			return '';
-		}
-
-		$address = $order->get_address();
-
-		return $address ? $address->postal_code : '';
+		return (string) ( self::address( $args )?->postal_code ?? '' );
 	}
 
 	/** -------------------------------------------------------------------------
@@ -556,9 +492,7 @@ class Order {
 	 * @return int
 	 */
 	public static function get_unique_product_count( array $args ): int {
-		$product_ids = self::get_product_ids( $args );
-
-		return count( array_unique( $product_ids ) );
+		return count( self::get_product_ids( $args ) );
 	}
 
 	/**
@@ -599,22 +533,7 @@ class Order {
 	public static function get_discount_ids( array $args ): array {
 		$order = self::get( $args );
 
-		if ( ! $order || ! function_exists( 'edd_get_order_adjustments' ) ) {
-			return [];
-		}
-
-		$adjustments = edd_get_order_adjustments( [
-			'object_id'   => $order->id,
-			'object_type' => 'order',
-			'type'        => 'discount',
-			'number'      => 999,
-		] );
-
-		if ( empty( $adjustments ) ) {
-			return [];
-		}
-
-		return array_filter( array_column( $adjustments, 'type_id' ) );
+		return $order ? array_filter( array_column( (array) $order->get_discounts(), 'type_id' ) ) : [];
 	}
 
 	/**
@@ -900,6 +819,7 @@ class Order {
 	public static function get_address_2( array $args ): string {
 		return (string) ( self::address( $args )?->address2 ?? '' );
 	}
+
 	/**
 	 * Whether the order is a licence upgrade.
 	 *

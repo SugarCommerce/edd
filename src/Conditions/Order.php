@@ -2,10 +2,10 @@
 /**
  * EDD Order Conditions
  *
- * Sub-grouped under "Order: Money / Identity / Items / Address /
+ * Sub-grouped under "Order: Money / Details / Items / Address /
  * Customer / Dates / Subscriptions" so the rule editor's group
- * dropdown stays scannable. 31 conditions under a single "Order"
- * header was overwhelming.
+ * dropdown stays scannable rather than putting every item under a
+ * single "Order" header.
  *
  * @package     SugarCommerce\EDD\Conditions
  * @copyright   Copyright (c) 2026, ArrayPress Limited

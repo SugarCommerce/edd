@@ -37,7 +37,11 @@ class Commission {
 			return null;
 		}
 
-		return eddc_get_commission( $args['commission_id'] );
+		// EDD Commissions answers false for a missing row, and false is not
+		// ?object.
+		$commission = eddc_get_commission( $args['commission_id'] );
+
+		return is_object( $commission ) ? $commission : null;
 	}
 
 	/**
@@ -169,19 +173,6 @@ class Commission {
 	}
 
 	/**
-	 * Get the price ID (for variable pricing).
-	 *
-	 * @param array $args The condition arguments.
-	 *
-	 * @return int
-	 */
-	public static function get_price_id( array $args ): int {
-		$commission = self::get( $args );
-
-		return $commission ? (int) ( $commission->price_id ?? 0 ) : 0;
-	}
-
-	/**
 	 * Get product category IDs.
 	 *
 	 * @param array $args The condition arguments.
@@ -253,23 +244,6 @@ class Commission {
 		$user = get_userdata( $user_id );
 
 		return $user ? $user->user_email : '';
-	}
-
-	/** -------------------------------------------------------------------------
-	 * Order Methods
-	 * ------------------------------------------------------------------------ */
-
-	/**
-	 * Get the order ID.
-	 *
-	 * @param array $args The condition arguments.
-	 *
-	 * @return int
-	 */
-	public static function get_order_id( array $args ): int {
-		$commission = self::get( $args );
-
-		return $commission ? (int) $commission->payment_id : 0;
 	}
 
 	/** -------------------------------------------------------------------------

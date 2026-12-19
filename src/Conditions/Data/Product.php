@@ -15,7 +15,6 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\EDD\Conditions\Data;
 
-use SugarCommerce\Conditions\Helpers\DateTime;
 use SugarCommerce\Conditions\Helpers\Parse;
 use SugarCommerce\Conditions\Helpers\Post;
 use WP_Post;
@@ -446,7 +445,10 @@ class Product {
 	}
 
 	/**
-	 * Get sales within a time period.
+	 * Get sales within a date range preset.
+	 *
+	 * The unit is one of EDD's report ranges; with none, this month, as every
+	 * other period rule here reads it.
 	 *
 	 * @param array $args The condition arguments (includes _unit and _number).
 	 *
@@ -459,13 +461,15 @@ class Product {
 			return 0;
 		}
 
-		$parsed = Parse::number_unit( $args );
+		$parsed = Parse::number_unit( $args, 'this_month' );
 
 		return Stats::get_product_sales( $product_id, null, $parsed['unit'] );
 	}
 
 	/**
-	 * Get earnings within a time period.
+	 * Get earnings within a date range preset.
+	 *
+	 * The unit is one of EDD's report ranges; with none, this month.
 	 *
 	 * @param array $args The condition arguments (includes _unit and _number).
 	 *
@@ -478,7 +482,7 @@ class Product {
 			return 0.0;
 		}
 
-		$parsed = Parse::number_unit( $args );
+		$parsed = Parse::number_unit( $args, 'this_month' );
 
 		return Stats::get_product_earnings( $product_id, null, $parsed['unit'] );
 	}
@@ -507,6 +511,29 @@ class Product {
 	 */
 	public static function get_tags( array $args ): array {
 		return self::get_terms( $args, 'download_tag' );
+	}
+
+	/**
+	 * The term IDs of several products in one taxonomy, in one lookup.
+	 *
+	 * Every product at once, rather than a query per product: the cart, an
+	 * order and a customer's purchases all ask this of a list.
+	 *
+	 * @param array  $product_ids The products.
+	 * @param string $taxonomy    The taxonomy.
+	 *
+	 * @return int[] Each term once.
+	 */
+	public static function get_term_ids_of( array $product_ids, string $taxonomy ): array {
+		$product_ids = array_values( array_unique( array_filter( array_map( 'intval', $product_ids ) ) ) );
+
+		if ( [] === $product_ids ) {
+			return [];
+		}
+
+		$terms = wp_get_object_terms( $product_ids, $taxonomy, [ 'fields' => 'ids' ] );
+
+		return is_array( $terms ) ? array_values( array_unique( array_map( 'intval', $terms ) ) ) : [];
 	}
 
 	/** -------------------------------------------------------------------------

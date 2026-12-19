@@ -4,9 +4,8 @@
  *
  * Sub-grouped under "Customer: Profile / Purchases / Catalogue / Risk"
  * so the rule editor's group dropdown stays scannable rather than
- * dumping nineteen items under a single "Customer" header. Group
- * strings are local variables so reorganising in the future is one
- * edit per section, not nineteen.
+ * putting every item under a single "Customer" header. Group strings
+ * are local variables, so reorganising is one edit per section.
  *
  * @package     SugarCommerce\EDD\Conditions
  * @copyright   Copyright (c) 2026, ArrayPress Limited

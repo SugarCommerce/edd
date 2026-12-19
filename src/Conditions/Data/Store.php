@@ -16,6 +16,7 @@ declare( strict_types=1 );
 namespace SugarCommerce\EDD\Conditions\Data;
 
 use SugarCommerce\Conditions\Helpers\Parse;
+
 /**
  * Class Store
  *
@@ -189,7 +190,7 @@ class Store {
 	 * @return int
 	 */
 	public static function get_gateway_sales( array $args, $value = null ): int {
-		$gateway = self::gateway_from_rule( $value );
+		$gateway = self::key_from_rule( $value );
 
 		if ( '' === $gateway ) {
 			return 0;
@@ -207,7 +208,7 @@ class Store {
 	 * @return float
 	 */
 	public static function get_gateway_earnings( array $args, $value = null ): float {
-		$gateway = self::gateway_from_rule( $value );
+		$gateway = self::key_from_rule( $value );
 
 		if ( '' === $gateway ) {
 			return 0.0;
@@ -217,13 +218,14 @@ class Store {
 	}
 
 	/**
-	 * The gateway half of a "gateway:amount" rule.
+	 * The key half of a "key:amount" rule: the gateway of a gateway rule, the
+	 * code of a discount rule.
 	 *
 	 * @param mixed $value The rule value.
 	 *
-	 * @return string
+	 * @return string Empty when the value carries no key.
 	 */
-	private static function gateway_from_rule( $value ): string {
+	private static function key_from_rule( $value ): string {
 		if ( ! is_string( $value ) || ! str_contains( $value, ':' ) ) {
 			return '';
 		}
@@ -240,8 +242,9 @@ class Store {
 	/**
 	 * How many times discounts were used within a period.
 	 *
-	 * An empty code counts every discount, which is what a store-wide rule
-	 * about coupon abuse is asking for.
+	 * A value with no code -- "100" rather than "SAVE10:100" -- counts every
+	 * discount, which is what a store-wide rule about coupon abuse is asking
+	 * for.
 	 *
 	 * @param array $args  The condition arguments.
 	 * @param mixed $value The rule value, optionally carrying a code.
@@ -249,7 +252,7 @@ class Store {
 	 * @return int
 	 */
 	public static function get_discount_usage( array $args, $value = null ): int {
-		$code = self::gateway_from_rule( $value );
+		$code = self::key_from_rule( $value );
 
 		return Stats::get_discount_usage_count( $code, $args['_unit'] ?? 'this_month' );
 	}

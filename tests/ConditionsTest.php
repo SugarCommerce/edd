@@ -17,6 +17,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SugarCommerce\Conditions\Conditions as Engine;
 
+require_once __DIR__ . '/Doubles/conditions.php';
+
 /**
  * Covers the EDD condition groups, the checkout reader, the velocity counts
  * and the cart clock.
@@ -36,6 +38,7 @@ final class ConditionsTest extends TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 		sugarcommerce_edd_reset();
+		sugarcommerce_edd_conditions_reset();
 		unset( $GLOBALS['wpdb'] );
 	}
 
@@ -114,12 +117,22 @@ final class ConditionsTest extends TestCase {
 	public function test_checkout_reads_posted_fields(): void {
 		$this->assertSame( 'a@example.com', Checkout::get_email( [ 'posted' => [ 'edd_email' => ' a@example.com ' ] ] ) );
 		$this->assertSame( 'b@example.com', Checkout::get_email( [ 'posted' => [ 'edd-email' => 'b@example.com' ] ] ) );
-		$this->assertSame( 'a@example.com', Checkout::get_email( [ 'posted' => [ 'edd_email' => 'a@example.com', 'edd-email' => 'b@example.com' ] ] ) );
+		$this->assertSame( 'a@example.com', Checkout::get_email( [
+			'posted' => [
+				'edd_email' => 'a@example.com',
+				'edd-email' => 'b@example.com',
+			],
+		] ) );
 		$this->assertSame( '', Checkout::get_email( [ 'posted' => [ 'edd_email' => [ 'x' ] ] ] ) );
 		$this->assertSame( '', Checkout::get_email( [] ) );
 
 		$this->assertSame( 'GB', Checkout::get_country( [ 'posted' => [ 'edd_address' => [ 'country' => 'GB' ] ] ] ) );
-		$this->assertSame( 'FR', Checkout::get_country( [ 'posted' => [ 'edd_address.country' => 'FR', 'edd_address' => [ 'country' => 'GB' ] ] ] ) );
+		$this->assertSame( 'FR', Checkout::get_country( [
+			'posted' => [
+				'edd_address.country' => 'FR',
+				'edd_address' => [ 'country' => 'GB' ],
+			],
+		] ) );
 	}
 
 	/**
@@ -179,39 +192,76 @@ final class ConditionsTest extends TestCase {
 	}
 
 	/**
-	 * An answer from an earlier filter stands; with none, EDD's table is
-	 * counted.
+	 * An answer from an earlier filter stands; with none, EDD's order query
+	 * counts sales -- not the refunds EDD writes as orders of their own, with
+	 * the buyer's email and IP -- within the rule's window.
 	 */
-	public function test_velocity_counts_edd_orders_unless_answered(): void {
+	public function test_velocity_counts_edd_sales_unless_answered(): void {
 		Engine::use_prefix( 'eddtest2' );
 		Velocity::register();
-		$wpdb = $this->fake_wpdb( 4 );
+		$GLOBALS['sugarcommerce_edd_conditions']['answers']['edd_count_orders'] = 4;
 
 		$by_ip = sugarcommerce_edd_hooked( 'eddtest2_conditions_velocity_orders_by_ip' )[0]['callback'];
 
 		$this->assertSame( 9, $by_ip( 9, '203.0.113.9', 1, 'hour' ) );
-		$this->assertSame( [], $wpdb->queries );
+		$this->assertSame( [], sugarcommerce_edd_conditions_calls( 'edd_count_orders' ) );
 
 		$this->assertSame( 4, $by_ip( null, '203.0.113.9', 10, 'minute' ) );
-		$this->assertStringContainsString( 'SELECT COUNT(*) FROM wp_edd_orders WHERE ip = \'203.0.113.9\'', $wpdb->queries[0] );
-		$this->assertStringContainsString( 'INTERVAL 10 MINUTE', $wpdb->queries[0] );
+
+		$asked = sugarcommerce_edd_conditions_calls( 'edd_count_orders' )[0][0];
+
+		$this->assertSame( '203.0.113.9', $asked['ip'] );
+		$this->assertSame( 'sale', $asked['type'] );
+		$this->assertArrayNotHasKey( 'status__in', $asked );
+		$this->assertTrue( $asked['date_created_query']['inclusive'] );
+		$this->assertEqualsWithDelta( time() - 600, strtotime( $asked['date_created_query']['after'] . ' UTC' ), 5 );
 
 		$failed = sugarcommerce_edd_hooked( 'eddtest2_conditions_velocity_failed_orders_by_email' )[0]['callback'];
 		$failed( null, 'a@example.com', 2, 'day' );
-		$this->assertStringContainsString( "email = 'a@example.com' AND status IN ('failed','revoked','abandoned')", end( $wpdb->queries ) );
 
-		$emails = sugarcommerce_edd_hooked( 'eddtest2_conditions_velocity_distinct_emails_by_ip' )[0]['callback'];
-		$emails( null, '203.0.113.9', 1, 'hour' );
-		$this->assertStringContainsString( 'SELECT COUNT(DISTINCT email) FROM wp_edd_orders WHERE ip = ', end( $wpdb->queries ) );
+		$asked = sugarcommerce_edd_conditions_calls( 'edd_count_orders' )[1][0];
 
-		$ips = sugarcommerce_edd_hooked( 'eddtest2_conditions_velocity_distinct_ips_by_email' )[0]['callback'];
+		$this->assertSame( 'a@example.com', $asked['email'] );
+		$this->assertSame( 'sale', $asked['type'] );
+		$this->assertSame( [ 'failed', 'revoked', 'abandoned' ], $asked['status__in'] );
+		$this->assertEqualsWithDelta( time() - 2 * 86400, strtotime( $asked['date_created_query']['after'] . ' UTC' ), 5 );
+	}
+
+	/**
+	 * The distinct kinds are EDD's order counts grouped by the other
+	 * identifier: one entry per value beside the total.
+	 */
+	public function test_velocity_distinct_counts_are_edds_grouped_counts(): void {
+		Engine::use_prefix( 'eddtest5' );
+		Velocity::register();
+		$GLOBALS['sugarcommerce_edd_conditions']['answers']['edd_get_order_counts'] = [
+			'total'         => 5,
+			'a@example.com' => 3,
+			'b@example.com' => 2,
+		];
+
+		$emails = sugarcommerce_edd_hooked( 'eddtest5_conditions_velocity_distinct_emails_by_ip' )[0]['callback'];
+
+		$this->assertSame( 2, $emails( null, '203.0.113.9', 1, 'hour' ) );
+
+		$asked = sugarcommerce_edd_conditions_calls( 'edd_get_order_counts' )[0][0];
+
+		$this->assertSame( '203.0.113.9', $asked['ip'] );
+		$this->assertSame( 'email', $asked['groupby'] );
+		$this->assertSame( 'sale', $asked['type'] );
+
+		$ips = sugarcommerce_edd_hooked( 'eddtest5_conditions_velocity_distinct_ips_by_email' )[0]['callback'];
 		$ips( null, 'a@example.com', 1, 'hour' );
-		$this->assertStringContainsString( 'SELECT COUNT(DISTINCT ip) FROM wp_edd_orders WHERE email = ', end( $wpdb->queries ) );
+
+		$asked = sugarcommerce_edd_conditions_calls( 'edd_get_order_counts' )[1][0];
+
+		$this->assertSame( 'a@example.com', $asked['email'] );
+		$this->assertSame( 'ip', $asked['groupby'] );
 	}
 
 	/**
 	 * The same-product count is the busiest product's, keyed on the column
-	 * asked for, over the products handed in.
+	 * asked for, over the products handed in, and of sales alone.
 	 */
 	public function test_same_product_count(): void {
 		Engine::use_prefix( 'eddtest3' );
@@ -222,19 +272,33 @@ final class ConditionsTest extends TestCase {
 
 		$this->assertSame( 7, $same( 7, 'a@example.com', [ 5 ], 1, 'hour' ) );
 		$this->assertSame( 3, $same( null, 'a@example.com', [ '5', 9, 'x' ], 1, 'hour' ) );
-		$this->assertStringContainsString( 'SELECT MAX(c)', end( $wpdb->queries ) );
-		$this->assertStringContainsString( "o.email = 'a@example.com'", end( $wpdb->queries ) );
-		$this->assertStringContainsString( 'oi.product_id IN (5,9)', end( $wpdb->queries ) );
+
+		$sql = end( $wpdb->queries );
+
+		$this->assertStringContainsString( 'SELECT MAX(c)', $sql );
+		$this->assertStringContainsString( 'FROM wp_edd_orders o', $sql );
+		$this->assertStringContainsString( 'INNER JOIN wp_edd_order_items oi', $sql );
+		$this->assertStringContainsString( "o.email = 'a@example.com'", $sql );
+		$this->assertStringContainsString( "o.type = 'sale'", $sql );
+		$this->assertStringContainsString( 'oi.product_id IN (5,9)', $sql );
+		$this->assertMatchesRegularExpression( "/o\\.date_created >= '(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})'/", $sql );
+
+		preg_match( "/o\\.date_created >= '([^']+)'/", $sql, $since );
+		$this->assertEqualsWithDelta( time() - 3600, strtotime( $since[1] . ' UTC' ), 5 );
 	}
 
 	/**
-	 * With no orders table there is no count, so the rule is not judged.
+	 * With no identifier, or no EDD order tables, there is no count, so the
+	 * rule is not judged.
 	 */
-	public function test_no_orders_table_is_no_count(): void {
+	public function test_no_identifier_or_tables_is_no_count(): void {
+		$this->assertNull( Velocity::count( 'orders', 'ip', '', 1, 'hour' ) );
+		$this->assertNull( Velocity::count_same_product( 'ip', '203.0.113.9', [ 5 ], 1, 'hour' ) );
+
 		$this->fake_wpdb( 4, false );
 
-		$this->assertNull( Velocity::count( 'orders', 'ip', '203.0.113.9', 1, 'hour' ) );
 		$this->assertNull( Velocity::count_same_product( 'ip', '203.0.113.9', [ 5 ], 1, 'hour' ) );
+		$this->assertSame( [], sugarcommerce_edd_conditions_calls( 'edd_count_orders' ) );
 	}
 
 	/**
@@ -257,12 +321,12 @@ final class ConditionsTest extends TestCase {
 	 * A $wpdb that records its queries and answers every count the same.
 	 *
 	 * @param int  $answer The count every query returns.
-	 * @param bool $tables Whether SHOW TABLES finds the table.
+	 * @param bool $tables Whether EDD has registered its order tables on it.
 	 *
 	 * @return object
 	 */
 	private function fake_wpdb( int $answer, bool $tables = true ): object {
-		$GLOBALS['wpdb'] = new class( $answer, $tables ) {
+		$GLOBALS['wpdb'] = new class( $answer ) {
 
 			/** @var string */
 			public string $prefix = 'wp_';
@@ -270,11 +334,16 @@ final class ConditionsTest extends TestCase {
 			/** @var string[] */
 			public array $queries = [];
 
+			/** @var string|null EDD's orders table, once registered. */
+			public ?string $edd_orders = null;
+
+			/** @var string|null EDD's order items table, once registered. */
+			public ?string $edd_order_items = null;
+
 			/**
-			 * @param int  $answer The count.
-			 * @param bool $tables Whether tables exist.
+			 * @param int $answer The count.
 			 */
-			public function __construct( private int $answer, private bool $tables ) {}
+			public function __construct( private int $answer ) {}
 
 			/**
 			 * @param string $sql  SQL.
@@ -292,15 +361,16 @@ final class ConditionsTest extends TestCase {
 			 * @return string|null
 			 */
 			public function get_var( string $sql ): ?string {
-				if ( str_starts_with( $sql, 'SHOW TABLES' ) ) {
-					return $this->tables ? 'yes' : null;
-				}
-
 				$this->queries[] = $sql;
 
 				return (string) $this->answer;
 			}
 		};
+
+		if ( $tables ) {
+			$GLOBALS['wpdb']->edd_orders      = 'wp_edd_orders';
+			$GLOBALS['wpdb']->edd_order_items = 'wp_edd_order_items';
+		}
 
 		return $GLOBALS['wpdb'];
 	}

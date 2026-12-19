@@ -14,14 +14,17 @@ declare( strict_types=1 );
 namespace SugarCommerce\EDD\Conditions;
 
 use SugarCommerce\Conditions\Conditions as Engine;
-use SugarCommerce\Conditions\Helpers\Velocity as Window;
 
 /**
  * Class Velocity
  *
  * sugarcommerce/conditions counts nothing itself: each velocity rule asks
  * the `{prefix}_conditions_velocity_{kind}` filter. This answers it from
- * EDD's own order tables, the way wp-conditions used to by default.
+ * EDD's orders, the way wp-conditions used to by default.
+ *
+ * Sales only. EDD writes a refund as an order of its own, with the buyer's
+ * email and IP, and counting those made one refunded purchase read as two
+ * orders from the same address.
  *
  * Hooked late (priority 20), and only when nobody earlier answered, so a
  * plugin's own count -- a fraud log, say -- still wins, as it did before.
@@ -29,11 +32,10 @@ use SugarCommerce\Conditions\Helpers\Velocity as Window;
  * no column for either, so those stay with the plugin that records them.
  *
  * The same-product counts read the products from the rule's arguments
- * (`product_ids` or `cart_product_ids`); {@see self::cart_product_ids()}
- * gives the live cart's for a caller building them at checkout.
+ * (`product_ids` or `cart_product_ids`).
  *
- * Uncached on purpose: a velocity check exists to notice what happened in
- * the last few minutes, and a cached count is a count of the past.
+ * Nothing is cached here: a velocity check exists to notice what happened
+ * in the last few minutes, and a cached count is a count of the past.
  */
 final class Velocity {
 
@@ -57,6 +59,20 @@ final class Velocity {
 	 * The filter priority the counts answer at.
 	 */
 	public const PRIORITY = 20;
+
+	/**
+	 * The order statuses a "failed orders" rule counts.
+	 *
+	 * @var string[]
+	 */
+	private const FAILED = [ 'failed', 'revoked', 'abandoned' ];
+
+	/**
+	 * The window units a count understands; any other is read as an hour.
+	 *
+	 * @var string[]
+	 */
+	private const UNITS = [ 'minute', 'hour', 'day', 'week', 'month', 'year' ];
 
 	/**
 	 * Hook the counts onto this copy's velocity filters.
@@ -103,25 +119,11 @@ final class Velocity {
 	}
 
 	/**
-	 * The download IDs in the live EDD cart, for the same-product counts.
+	 * Sales matching one identifier within the window.
 	 *
-	 * wp-conditions read the cart itself when no `product_ids` were passed;
-	 * sugarcommerce/conditions wants them in the arguments.
-	 *
-	 * @return int[]
-	 */
-	public static function cart_product_ids(): array {
-		if ( ! function_exists( 'edd_get_cart_contents' ) ) {
-			return [];
-		}
-
-		$contents = edd_get_cart_contents() ?: [];
-
-		return array_values( array_filter( array_map( 'intval', array_unique( array_column( (array) $contents, 'id' ) ) ) ) );
-	}
-
-	/**
-	 * Orders matching one identifier within the window.
+	 * Asked of EDD's order query. The distinct kinds are EDD's order counts
+	 * grouped by the other identifier: one entry per email or IP seen, beside
+	 * the total.
 	 *
 	 * @param string $what   'orders', 'distinct_email', 'distinct_ip' or 'failed'.
 	 * @param string $column 'ip' or 'email'.
@@ -129,38 +131,49 @@ final class Velocity {
 	 * @param int    $number Window amount.
 	 * @param string $unit   Window unit.
 	 *
-	 * @return int|null Null when there is no EDD orders table to count.
+	 * @return int|null Null with no identifier, or without EDD.
 	 */
 	public static function count( string $what, string $column, string $value, int $number, string $unit ): ?int {
-		global $wpdb;
-
-		$column = 'email' === $column ? 'email' : 'ip';
-
-		if ( '' === $value || ! self::has_edd_table( 'edd_orders' ) ) {
+		if ( '' === $value || ! function_exists( 'edd_count_orders' ) ) {
 			return null;
 		}
 
-		[ $select, $where ] = match ( $what ) {
-			'distinct_email' => [ 'COUNT(DISTINCT email)', $column . ' = %s' ],
-			'distinct_ip'    => [ 'COUNT(DISTINCT ip)', $column . ' = %s' ],
-			'failed'         => [ 'COUNT(*)', $column . " = %s AND status IN ('failed','revoked','abandoned')" ],
-			default          => [ 'COUNT(*)', $column . ' = %s' ],
-		};
+		$args = [
+			'email' === $column ? 'email' : 'ip' => $value,
+			'type'                               => 'sale',
+			'date_created_query'                 => [
+				'after'     => self::since( $number, $unit ),
+				'inclusive' => true,
+			],
+		];
 
-		$table    = $wpdb->prefix . 'edd_orders';
-		$interval = Window::to_interval( $number, $unit );
+		if ( 'failed' === $what ) {
+			$args['status__in'] = self::FAILED;
+		}
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT {$select} FROM {$table} WHERE {$where} AND date_created >= ( UTC_TIMESTAMP() - {$interval} )", $value ) );
+		if ( 'distinct_email' === $what || 'distinct_ip' === $what ) {
+			$args['groupby'] = 'distinct_email' === $what ? 'email' : 'ip';
+
+			$counts = edd_get_order_counts( $args );
+			unset( $counts['total'] );
+
+			return count( $counts );
+		}
+
+		return (int) edd_count_orders( $args );
 	}
 
 	/**
-	 * The most orders any one of the products is in, for one identifier
+	 * The most sales any one of the products is in, for one identifier
 	 * within the window.
 	 *
 	 * The card-testing pattern: one cheap product bought again and again
 	 * from the same IP or email. The highest count across the products, so a
 	 * multi-item cart trips when any one of them has been hammered.
+	 *
+	 * SQL of its own, as EDD has no query for "orders per product, grouped":
+	 * its order query filters on one product, and counting each in turn is
+	 * a query per line of the cart.
 	 *
 	 * @param string $column      'ip' or 'email'.
 	 * @param string $value       The identifier.
@@ -168,7 +181,7 @@ final class Velocity {
 	 * @param int    $number      Window amount.
 	 * @param string $unit        Window unit.
 	 *
-	 * @return int|null Null when there are no EDD order tables to count.
+	 * @return int|null Null when EDD has not registered its order tables.
 	 */
 	public static function count_same_product( string $column, string $value, array $product_ids, int $number, string $unit ): ?int {
 		global $wpdb;
@@ -176,7 +189,7 @@ final class Velocity {
 		$column      = 'email' === $column ? 'email' : 'ip';
 		$product_ids = array_filter( array_map( 'intval', $product_ids ) );
 
-		if ( '' === $value || ! self::has_edd_table( 'edd_orders' ) || ! self::has_edd_table( 'edd_order_items' ) ) {
+		if ( '' === $value || ! isset( $wpdb->edd_orders, $wpdb->edd_order_items ) ) {
 			return null;
 		}
 
@@ -184,51 +197,39 @@ final class Velocity {
 			return 0;
 		}
 
-		$orders   = $wpdb->prefix . 'edd_orders';
-		$items    = $wpdb->prefix . 'edd_order_items';
-		$ids      = implode( ',', $product_ids );
-		$interval = Window::to_interval( $number, $unit );
+		$ids = implode( ',', $product_ids );
 
 		$sql = "SELECT MAX(c) FROM (
 			SELECT COUNT(DISTINCT o.id) AS c
-			FROM {$orders} o
-			INNER JOIN {$items} oi ON oi.order_id = o.id
+			FROM {$wpdb->edd_orders} o
+			INNER JOIN {$wpdb->edd_order_items} oi ON oi.order_id = o.id
 			WHERE o.{$column} = %s
+			  AND o.type = 'sale'
 			  AND oi.product_id IN ({$ids})
-			  AND o.date_created >= ( UTC_TIMESTAMP() - {$interval} )
+			  AND o.date_created >= %s
 			GROUP BY oi.product_id
 		) sub";
 
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		return (int) $wpdb->get_var( $wpdb->prepare( $sql, $value ) );
+		return (int) $wpdb->get_var( $wpdb->prepare( $sql, $value, self::since( $number, $unit ) ) );
 	}
 
 	/**
-	 * Whether EDD is active and one of its tables exists, remembered per
-	 * table for the request (keyed by the full name, so a switch_to_blog()
-	 * is a different answer, and by the connection).
+	 * The start of the window, as a UTC MySQL datetime, which is how EDD
+	 * stores date_created.
 	 *
-	 * @param string $table The table name without the prefix.
+	 * Calendar arithmetic, as MySQL's `INTERVAL` is: a month back from the
+	 * 31st of March is the 28th or 29th of February, not 30 days.
 	 *
-	 * @return bool
+	 * @param int    $number Window amount; at least one.
+	 * @param string $unit   Window unit, singular or plural.
+	 *
+	 * @return string
 	 */
-	private static function has_edd_table( string $table ): bool {
-		global $wpdb;
+	private static function since( int $number, string $unit ): string {
+		$unit = rtrim( $unit, 's' );
+		$unit = in_array( $unit, self::UNITS, true ) ? $unit : 'hour';
 
-		static $known = [];
-
-		if ( ! isset( $wpdb ) || ! function_exists( 'EDD' ) ) {
-			return false;
-		}
-
-		$table = $wpdb->prefix . $table;
-		$key   = spl_object_id( $wpdb ) . ':' . $table;
-
-		if ( ! array_key_exists( $key, $known ) ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$known[ $key ] = (bool) $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
-		}
-
-		return $known[ $key ];
+		return gmdate( 'Y-m-d H:i:s', (int) strtotime( sprintf( '-%d %s', max( 1, $number ), $unit ), time() ) );
 	}
 }

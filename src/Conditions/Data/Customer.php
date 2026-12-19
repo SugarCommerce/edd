@@ -43,7 +43,12 @@ class Customer {
 	}
 
 	/**
-	 * Get customer object from args.
+	 * The customer a rule is about.
+	 *
+	 * The `customer_id` passed, else the logged-in user's customer record,
+	 * else a returning guest by the `email` passed. Every helper here that
+	 * reads a customer finds them this way, so a returning guest is known
+	 * to all of them or none.
 	 *
 	 * @param array $args The condition arguments.
 	 *
@@ -118,22 +123,39 @@ class Customer {
 			return 'first_time';
 		}
 
-		// `purchase_count` is the count of completed orders. At REVIEW
-		// pass the current order is already counted, so subtract it
-		// to get "orders prior to this one" -- but only if it is counted.
-		// A pending or failed order is not, and subtracting for it made a
-		// returning customer read as first_time, the segment fraud rules
-		// single out.
+		// Orders before this one: at a review pass the current order may
+		// already be in purchase_count, and is taken back out when it is.
 		$count = (int) $customer->purchase_count;
-		if ( ! empty( $args['order_id'] ) && function_exists( 'edd_get_order' ) ) {
-			$order = edd_get_order( $args['order_id'] );
 
-			if ( is_object( $order ) && in_array( (string) ( $order->status ?? '' ), edd_get_complete_order_statuses(), true ) ) {
-				$count = max( 0, $count - 1 );
-			}
+		if ( self::counts_current_order( $args ) ) {
+			$count = max( 0, $count - 1 );
 		}
 
 		return $count === 0 ? 'first_time' : 'returning';
+	}
+
+	/**
+	 * Whether the order being judged is already in the customer's
+	 * purchase_count.
+	 *
+	 * EDD counts a sale in its net statuses (edd_get_net_order_statuses(),
+	 * by default complete, partially refunded, revoked and on hold) and
+	 * recounts when an order's status changes. A pending, failed or refunded order is not
+	 * counted, and taking one out anyway made a returning customer read as
+	 * first-time, the segment fraud rules single out.
+	 *
+	 * @param array $args The condition arguments; reads `order_id`.
+	 *
+	 * @return bool
+	 */
+	private static function counts_current_order( array $args ): bool {
+		if ( empty( $args['order_id'] ) || ! function_exists( 'edd_get_order' ) ) {
+			return false;
+		}
+
+		$order = edd_get_order( $args['order_id'] );
+
+		return is_object( $order ) && in_array( (string) ( $order->status ?? '' ), edd_get_net_order_statuses(), true );
 	}
 
 	/**
@@ -241,13 +263,7 @@ class Customer {
 	 * @return array<int>
 	 */
 	public static function get_product_ids( array $args ): array {
-		$customer_id = $args['customer_id'] ?? self::get_current_id();
-
-		if ( ! $customer_id || ! function_exists( 'edd_get_customer' ) ) {
-			return [];
-		}
-
-		$customer = edd_get_customer( $customer_id );
+		$customer = self::get( $args );
 
 		if ( ! $customer ) {
 			return [];
@@ -281,20 +297,7 @@ class Customer {
 	 * @return array<int>
 	 */
 	public static function get_term_ids( array $args, string $taxonomy ): array {
-		$product_ids = self::get_product_ids( $args );
-
-		if ( empty( $product_ids ) ) {
-			return [];
-		}
-
-		$term_ids = [];
-
-		foreach ( $product_ids as $product_id ) {
-			$terms    = wp_get_object_terms( $product_id, $taxonomy, [ 'fields' => 'ids' ] );
-			$term_ids = array_merge( $term_ids, is_array( $terms ) ? $terms : [] );
-		}
-
-		return array_unique( $term_ids );
+		return Product::get_term_ids_of( self::get_product_ids( $args ), $taxonomy );
 	}
 
 	/** -------------------------------------------------------------------------
@@ -304,39 +307,43 @@ class Customer {
 	/**
 	 * Get order count within a date range preset.
 	 *
+	 * Counted as purchase_count is: sales in EDD's net statuses.
+	 *
 	 * @param array $args The condition arguments.
 	 *
 	 * @return int
 	 */
 	public static function get_orders_in_period( array $args ): int {
-		$customer_id = $args['customer_id'] ?? self::get_current_id();
+		$customer = self::get( $args );
 
-		if ( ! $customer_id ) {
+		if ( ! $customer ) {
 			return 0;
 		}
 
 		$parsed = Parse::number_unit( $args, 'this_month' );
 
-		return Stats::get_customer_order_count( $customer_id, $parsed['unit'] );
+		return Stats::get_customer_order_count( (int) $customer->id, $parsed['unit'] );
 	}
 
 	/**
 	 * Get spend within a date range preset.
+	 *
+	 * Summed as purchase_value is: orders in EDD's gross statuses.
 	 *
 	 * @param array $args The condition arguments.
 	 *
 	 * @return float
 	 */
 	public static function get_spend_in_period( array $args ): float {
-		$customer_id = $args['customer_id'] ?? self::get_current_id();
+		$customer = self::get( $args );
 
-		if ( ! $customer_id ) {
+		if ( ! $customer ) {
 			return 0.0;
 		}
 
 		$parsed = Parse::number_unit( $args, 'this_month' );
 
-		return Stats::get_customer_lifetime_value( $customer_id, $parsed['unit'] );
+		return Stats::get_customer_lifetime_value( (int) $customer->id, $parsed['unit'] );
 	}
 
 	/** -------------------------------------------------------------------------
@@ -344,33 +351,33 @@ class Customer {
 	 * ------------------------------------------------------------------------ */
 
 	/**
-	 * Get count of unique IP addresses used.
+	 * How many different IP addresses the customer's completed orders came
+	 * from.
+	 *
+	 * EDD's order counts grouped by IP: one entry per address beside the
+	 * total, and none for an order with no IP recorded.
 	 *
 	 * @param array $args The condition arguments.
 	 *
 	 * @return int
 	 */
 	public static function get_unique_ip_count( array $args ): int {
-		$customer_id = $args['customer_id'] ?? self::get_current_id();
+		$customer = self::get( $args );
 
-		if ( ! $customer_id ) {
+		if ( ! $customer ) {
 			return 0;
 		}
 
-		$orders = edd_get_orders( [
+		$counts = edd_get_order_counts( [
 			'type'        => 'sale',
-			'customer_id' => $customer_id,
+			'customer_id' => (int) $customer->id,
 			'status__in'  => edd_get_complete_order_statuses(),
-			'number'      => 999999,
+			'groupby'     => 'ip',
 		] );
 
-		if ( empty( $orders ) ) {
-			return 0;
-		}
+		unset( $counts['total'], $counts[''] );
 
-		$ips = array_unique( array_filter( array_column( $orders, 'ip' ) ) );
-
-		return count( $ips );
+		return count( $counts );
 	}
 
 	/**
@@ -390,9 +397,8 @@ class Customer {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param array $args The condition arguments. Reads `user_agent`,
-	 *                    `customer_id`. `customer_id` falls back to the
-	 *                    current logged-in customer.
+	 * @param array $args The condition arguments. Reads `user_agent`, and
+	 *                    the customer as {@see self::get()} finds them.
 	 *
 	 * @return bool True when the UA has drifted; false otherwise.
 	 */
@@ -402,14 +408,14 @@ class Customer {
 			return false;
 		}
 
-		$customer_id = $args['customer_id'] ?? self::get_current_id();
-		if ( ! $customer_id ) {
+		$customer = self::get( $args );
+		if ( ! $customer ) {
 			return false;
 		}
 
 		$orders = edd_get_orders( [
 			'type'        => 'sale',
-			'customer_id' => $customer_id,
+			'customer_id' => (int) $customer->id,
 			'status__in'  => edd_get_complete_order_statuses(),
 			'number'      => 5,
 			'orderby'     => 'date_created',
@@ -455,9 +461,8 @@ class Customer {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param array $args The condition arguments. Reads `ip_country`,
-	 *                    `customer_id`. `customer_id` falls back to the
-	 *                    current logged-in customer.
+	 * @param array $args The condition arguments. Reads `ip_country`, and
+	 *                    the customer as {@see self::get()} finds them.
 	 *
 	 * @return bool True when the country has drifted; false otherwise.
 	 */
@@ -467,14 +472,14 @@ class Customer {
 			return false;
 		}
 
-		$customer_id = $args['customer_id'] ?? self::get_current_id();
-		if ( ! $customer_id ) {
+		$customer = self::get( $args );
+		if ( ! $customer ) {
 			return false;
 		}
 
 		$orders = edd_get_orders( [
 			'type'        => 'sale',
-			'customer_id' => $customer_id,
+			'customer_id' => (int) $customer->id,
 			'status__in'  => edd_get_complete_order_statuses(),
 			'number'      => 5,
 			'orderby'     => 'date_created',
@@ -512,15 +517,15 @@ class Customer {
 	 * @return int
 	 */
 	public static function get_refund_count( array $args ): int {
-		$customer_id = $args['customer_id'] ?? self::get_current_id();
+		$customer = self::get( $args );
 
-		if ( ! $customer_id ) {
+		if ( ! $customer ) {
 			return 0;
 		}
 
 		return edd_count_orders( [
 			'type'        => 'sale',
-			'customer_id' => $customer_id,
+			'customer_id' => (int) $customer->id,
 			'status'      => 'refunded',
 		] );
 	}
@@ -533,15 +538,15 @@ class Customer {
 	 * @return float
 	 */
 	public static function get_refund_rate( array $args ): float {
-		$customer_id = $args['customer_id'] ?? self::get_current_id();
+		$customer = self::get( $args );
 
-		if ( ! $customer_id ) {
+		if ( ! $customer ) {
 			return 0.0;
 		}
 
 		$total_orders = edd_count_orders( [
 			'type'        => 'sale',
-			'customer_id' => $customer_id,
+			'customer_id' => (int) $customer->id,
 			'status__in'  => edd_get_complete_order_statuses(),
 		] );
 
@@ -551,7 +556,7 @@ class Customer {
 
 		$refunded_orders = edd_count_orders( [
 			'type'        => 'sale',
-			'customer_id' => $customer_id,
+			'customer_id' => (int) $customer->id,
 			'status'      => 'refunded',
 		] );
 
@@ -576,58 +581,72 @@ class Customer {
 	}
 
 	/**
-	 * Get the date of the customer's last order.
+	 * The customer's most recent completed sale.
 	 *
 	 * @param array $args The condition arguments.
 	 *
-	 * @return string Y-m-d formatted date or empty string.
+	 * @return object|null
 	 */
-	public static function get_last_order_date( array $args ): string {
+	private static function get_last_order( array $args ): ?object {
 		$customer = self::get( $args );
 
 		if ( ! $customer ) {
-			return '';
+			return null;
 		}
 
 		$orders = edd_get_orders( [
 			'type'        => 'sale',
-			'customer_id' => $customer->id,
+			'customer_id' => (int) $customer->id,
 			'status__in'  => edd_get_complete_order_statuses(),
 			'number'      => 1,
 			'orderby'     => 'date_created',
 			'order'       => 'DESC',
 		] );
 
-		if ( empty( $orders ) ) {
-			return '';
-		}
+		return empty( $orders ) || empty( $orders[0]->date_created ) ? null : $orders[0];
+	}
 
-		return wp_date( 'Y-m-d', strtotime( $orders[0]->date_created ) );
+	/**
+	 * Get the date of the customer's last order, in the site's timezone.
+	 *
+	 * @param array $args The condition arguments.
+	 *
+	 * @return string Y-m-d formatted date or empty string.
+	 */
+	public static function get_last_order_date( array $args ): string {
+		$order = self::get_last_order( $args );
+
+		return $order ? wp_date( 'Y-m-d', strtotime( $order->date_created ) ) : '';
 	}
 
 	/**
 	 * Get time since customer's last order.
+	 *
+	 * Aged from the order's own date_created, which EDD stores in UTC. The
+	 * site-local date it used to be aged from had lost its time of day and
+	 * was read as UTC, so it was off by up to a day plus the site's offset.
 	 *
 	 * @param array $args The condition arguments.
 	 *
 	 * @return int
 	 */
 	public static function get_days_since_last_order( array $args ): int {
-		$last_order_date = self::get_last_order_date( $args );
+		$order = self::get_last_order( $args );
 
 		// No prior order — return a sentinel high value so "less
 		// than" comparisons fail safe. A brand-new customer should
 		// not match "Days Since Last Order < 7" just because the
 		// helper returned 0; semantically the answer is "infinity
 		// days, they've never had a last order".
-		if ( empty( $last_order_date ) ) {
+		if ( ! $order ) {
 			return PHP_INT_MAX;
 		}
 
 		$parsed = Parse::number_unit( $args );
 
-		return DateTime::get_age( $last_order_date, $parsed['unit'] );
+		return DateTime::get_age( (string) $order->date_created, $parsed['unit'] );
 	}
+
 	/** -------------------------------------------------------------------------
 	 * Relative spend
 	 * ------------------------------------------------------------------------ */
@@ -635,10 +654,10 @@ class Customer {
 	/**
 	 * The customer's average order before this one.
 	 *
-	 * EDD counts a completed order into purchase_count and purchase_value
-	 * the moment it completes, so at a review pass the current order is
-	 * already in the average it is being compared against. It is taken back
-	 * out when it is.
+	 * At a review pass the current order may already be in purchase_count
+	 * and purchase_value -- EDD recounts both when an order's status
+	 * changes -- and so in the average it is being compared against. It is
+	 * taken back out when it is ({@see self::counts_current_order()}).
 	 *
 	 * @param array $args  The condition arguments.
 	 * @param float $total The current order or cart total.
@@ -655,13 +674,9 @@ class Customer {
 		$count = (int) $customer->purchase_count;
 		$value = (float) $customer->purchase_value;
 
-		if ( ! empty( $args['order_id'] ) && function_exists( 'edd_get_order' ) ) {
-			$order = edd_get_order( $args['order_id'] );
-
-			if ( is_object( $order ) && in_array( (string) ( $order->status ?? '' ), edd_get_complete_order_statuses(), true ) ) {
-				--$count;
-				$value -= $total;
-			}
+		if ( self::counts_current_order( $args ) ) {
+			--$count;
+			$value -= $total;
 		}
 
 		return $count > 0 && $value > 0 ? $value / $count : null;
@@ -831,6 +846,9 @@ class Customer {
 	 * One customer downloading from five addresses in a day is a shared
 	 * licence, not a busy person.
 	 *
+	 * EDD's log count grouped by IP, which counts the groups: one per
+	 * address, leaving out a download with no IP recorded.
+	 *
 	 * @param array $args The condition arguments.
 	 *
 	 * @return int
@@ -838,13 +856,14 @@ class Customer {
 	public static function get_download_ip_count( array $args ): int {
 		$customer = self::get( $args );
 
-		if ( ! $customer || ! function_exists( 'edd_get_file_download_logs' ) ) {
+		if ( ! $customer || ! function_exists( 'edd_count_file_download_logs' ) ) {
 			return 0;
 		}
 
-		$logs = edd_get_file_download_logs( [
+		return (int) edd_count_file_download_logs( [
 			'customer_id' => (int) $customer->id,
-			'number'      => 9999,
+			'ip__not_in'  => [ '' ],
+			'groupby'     => 'ip',
 			'date_query'  => [
 				[
 					'column'    => 'date_created',
@@ -853,17 +872,5 @@ class Customer {
 				],
 			],
 		] );
-
-		$ips = [];
-
-		foreach ( (array) $logs as $log ) {
-			$ip = (string) ( $log->ip ?? '' );
-
-			if ( '' !== $ip ) {
-				$ips[ $ip ] = true;
-			}
-		}
-
-		return count( $ips );
 	}
 }
