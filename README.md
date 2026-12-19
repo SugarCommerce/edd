@@ -238,7 +238,7 @@ row actions asked first in a dialog. It clears out entries older than the
 plugin's setting from a daily WP-Cron job in bounded batches, answers
 WordPress's personal data export and erasure for an address, and names the
 type in EDD 3.7's log registry. Require `sugarcommerce/list-tables`,
-`sugarcommerce/data` and `sugarcommerce/privacy` alongside this library to
+`sugarcommerce/custom-tables` and `sugarcommerce/privacy` alongside this library to
 use it.
 
 ```php
