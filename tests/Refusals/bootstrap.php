@@ -4,11 +4,13 @@
  *
  * The library calls a handful of WordPress functions and EDD's logs API.
  * Both are stubbed here: WordPress's over globals a test can set (hooks, the
- * signed-in user, the admin flag, cron events), and EDD's logs as an array
- * that answers the query arguments the library sends -- type, id, content,
- * search, a reason's meta, a date clause, paging and `fields => ids`. The
- * plugins that use the library run it against EDD itself in their
- * integration suites.
+ * signed-in user and their capabilities, the admin flag, cron events,
+ * transients), and EDD's logs as an array that answers the query arguments
+ * the library sends -- type, id, title, content, search, a reason's meta, a
+ * date clause, paging and `fields => ids`. EDD's logs table and Logs screen
+ * are stubbed in stubs.php. A nonce is "nonce:" and its action; wp_die()
+ * throws RefusalsDied. The plugins that use the library run it against EDD
+ * itself in their integration suites.
  *
  * @package SugarCommerce\EDD\Refusals
  */
@@ -26,6 +28,7 @@ defined( 'HOUR_IN_SECONDS' ) || define( 'HOUR_IN_SECONDS', 3600 );
 defined( 'DAY_IN_SECONDS' ) || define( 'DAY_IN_SECONDS', 86400 );
 
 require_once dirname( __DIR__, 2 ) . '/vendor/autoload.php';
+require_once __DIR__ . '/stubs.php';
 
 /**
  * Put every stub's state back.
@@ -42,6 +45,13 @@ function refusals_reset(): void {
 	$GLOBALS['refusals_cart']   = [ 'total' => 0.0, 'currency' => 'USD', 'contents' => [] ];
 	$GLOBALS['refusals_posts']  = [];
 	$GLOBALS['refusals_primed'] = [];
+	$GLOBALS['refusals_caps']   = [];
+	$GLOBALS['refusals_store']  = [];
+	$GLOBALS['refusals_drawn']  = [];
+	$GLOBALS['refusals_zone']   = 'UTC';
+	$_GET                       = [];
+	$_POST                      = [];
+	$_REQUEST                   = [];
 }
 
 refusals_reset();
@@ -171,6 +181,71 @@ function add_query_arg( array $args, string $url ) {
 	return $url . ( str_contains( $url, '?' ) ? '&' : '?' ) . http_build_query( $args );
 }
 
+function wp_unslash( $value ) {
+	return is_string( $value ) ? stripslashes( $value ) : $value;
+}
+
+function esc_url( $url ) {
+	return htmlspecialchars( (string) $url, ENT_QUOTES, 'UTF-8' );
+}
+
+function _n( $single, $plural, $number, $domain = 'default' ) {
+	return 1 === (int) $number ? $single : $plural;
+}
+
+function wp_strip_all_tags( $text ) {
+	return trim( strip_tags( (string) $text ) );
+}
+
+function selected( $selected, $current = true, $display = true ) {
+	return (string) $selected === (string) $current ? " selected='selected'" : '';
+}
+
+function current_user_can( $capability, ...$args ) {
+	return in_array( $capability, $GLOBALS['refusals_caps'], true );
+}
+
+function wp_create_nonce( $action = -1 ) {
+	return 'nonce:' . $action;
+}
+
+function wp_verify_nonce( $nonce, $action = -1 ) {
+	return 'nonce:' . $action === $nonce ? 1 : false;
+}
+
+function wp_nonce_url( $url, $action = -1, $name = '_wpnonce' ) {
+	return esc_html( add_query_arg( [ $name => wp_create_nonce( $action ) ], $url ) );
+}
+
+/**
+ * What wp_die() throws, so a test can see it stop.
+ */
+final class RefusalsDied extends RuntimeException {}
+
+function wp_die( $message = '', $title = '', $args = [] ) {
+	throw new RefusalsDied( (string) $message );
+}
+
+function set_transient( $key, $value, $expiration = 0 ) {
+	$GLOBALS['refusals_store'][ $key ] = $value;
+
+	return true;
+}
+
+function get_transient( $key ) {
+	return $GLOBALS['refusals_store'][ $key ] ?? false;
+}
+
+function delete_transient( $key ) {
+	unset( $GLOBALS['refusals_store'][ $key ] );
+
+	return true;
+}
+
+function wp_get_admin_notice( $message, $args = [] ) {
+	return sprintf( '<div class="notice notice-%s"><p>%s</p></div>', $args['type'] ?? 'info', $message );
+}
+
 function get_the_title( $id ) {
 	return $GLOBALS['refusals_posts'][ (int) $id ] ?? '';
 }
@@ -197,12 +272,17 @@ function edd_get_price_option_name( $id, $price_id ) {
 	return 1 === (int) $price_id ? 'Pro' : '';
 }
 
-function edd_format_amount( $amount, $decimals = true, $currency = '' ) {
-	return number_format( (float) $amount, 2 );
+// EDD's symbols are entities, as these are.
+function edd_display_amount( $amount, $currency ) {
+	return ( 'EUR' === $currency ? '&euro;' : '&#36;' ) . number_format( (float) $amount, 2 );
 }
 
-function edd_currency_filter( $price, $currency = '' ) {
-	return ( 'EUR' === $currency ? '€' : '$' ) . $price;
+function edd_get_admin_url( $args = [] ) {
+	return add_query_arg( $args, admin_url( 'edit.php?post_type=download' ) );
+}
+
+function edd_get_timezone_id() {
+	return $GLOBALS['refusals_zone'];
 }
 
 function edd_add_log( $data = [] ) {
@@ -260,7 +340,7 @@ function refusals_match( array $args ): array {
 	$rows = array_filter(
 		$GLOBALS['refusals_logs'],
 		static function ( array $row ) use ( $args ): bool {
-			foreach ( [ 'id', 'type', 'content' ] as $column ) {
+			foreach ( [ 'id', 'type', 'title', 'content' ] as $column ) {
 				if ( isset( $args[ $column ] ) && (string) $row[ $column ] !== (string) $args[ $column ] ) {
 					return false;
 				}

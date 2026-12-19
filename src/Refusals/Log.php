@@ -21,19 +21,20 @@ defined( 'ABSPATH' ) || exit;
  * Refused checkouts in EDD's own logs table, under one log type.
  *
  * No table of its own: EDD's `edd_logs` is a general log with a `type`
- * column, and EDD 3.7's log registry (`edd_registered_log_types`) names a
- * type on its Logs screen. A plugin's entries are one type -- kept to
- * EDD's twenty characters -- with the reason in a meta value.
+ * column. A plugin's entries are one type -- kept to EDD's twenty
+ * characters -- with the reason in a meta value.
  *
  * What a Log does, once listen() has hooked it:
  *
  * * writes an entry for a refusal (record()), with the cart and the email;
- * * lists them on a screen of their own (Screen, on sugarcommerce/list-tables);
+ * * lists them as a view of EDD's Tools > Logs (View, from `edd_log_views`);
  * * clears out entries older than the plugin's setting, a bounded batch a
  *   day (sugarcommerce/custom-tables's Retention, on WP-Cron);
  * * answers WordPress's personal data export and erasure for an address
  *   (Privacy, on sugarcommerce/privacy);
- * * names the type in EDD's log registry.
+ * * names the type in EDD's log registry (`edd_registered_log_types`, since
+ *   EDD 3.6.4). For a type that is not prunable that feeds only the table
+ *   on Tools > Logs > Settings; the views there come from `edd_log_views`.
  *
  * @since 1.0.0
  */
@@ -68,7 +69,8 @@ final class Log {
 	public const int PRUNE_LIMIT = 1000;
 
 	/**
-	 * Entries removed at a time, by the clear-out and by an erasure.
+	 * Entries removed at a time, by the clear-out and by an erasure; and
+	 * entries a page of the personal data export.
 	 *
 	 * @since 1.0.0
 	 */
@@ -116,7 +118,7 @@ final class Log {
 			'days'    => 90,
 			'subject' => [],
 			'facts'   => [],
-			'screen'  => [],
+			'view'    => [],
 		];
 	}
 
@@ -154,13 +156,30 @@ final class Log {
 	}
 
 	/**
-	 * What the log is called: EDD's Logs screen, the personal data export.
+	 * What the log is called: its row in the table on EDD's Tools > Logs >
+	 * Settings, its view there unless `view.label` says otherwise, and the
+	 * personal data export.
 	 *
 	 * @return string
 	 * @since 1.0.0
 	 */
 	public function label(): string {
 		return '' !== (string) $this->config['label'] ? (string) $this->config['label'] : __( 'Refused checkouts', 'sugarcommerce' );
+	}
+
+	/**
+	 * What an entry's subject is called: the plugin's name for it
+	 * ("Germany", not "DE") where it gives one.
+	 *
+	 * @param Entry $entry The entry.
+	 *
+	 * @return string Plain text.
+	 * @since 1.0.0
+	 */
+	public function name( Entry $entry ): string {
+		$name = ( (array) $this->config['subject'] )['name'] ?? null;
+
+		return is_callable( $name ) ? (string) $name( $entry ) : $entry->subject;
 	}
 
 	/**
@@ -204,8 +223,8 @@ final class Log {
 	}
 
 	/**
-	 * Hook everything in: the list, the clear-out, the personal data
-	 * tools and EDD's log registry. Once.
+	 * Hook everything in: the view on EDD's Tools > Logs, the clear-out,
+	 * the personal data tools and EDD's log registry. Once.
 	 *
 	 * @return self
 	 * @since 1.0.0
@@ -223,8 +242,8 @@ final class Log {
 
 		add_filter( 'edd_registered_log_types', [ $this, 'register_type' ] );
 
-		if ( is_admin() && [] !== (array) $this->config['screen'] ) {
-			( new Screen( $this ) )->register();
+		if ( is_admin() ) {
+			( new View( $this ) )->register();
 		}
 
 		return $this;
@@ -302,8 +321,10 @@ final class Log {
 	/**
 	 * A page of entries.
 	 *
-	 * Two queries whatever the page holds: EDD's for the rows, which reads
-	 * their meta in the same go, and one for every product they name.
+	 * The same queries however many rows the page holds. On a cold cache
+	 * EDD's (BerlinDB's) query reads the matching ids, then those rows, then
+	 * their meta -- `update_meta_cache` is on by default -- and Cart::prime()
+	 * reads every product they name, with its meta, all at once.
 	 *
 	 * @param array<string, mixed> $query EDD log query arguments; the type is added.
 	 *
@@ -315,7 +336,7 @@ final class Log {
 			return [];
 		}
 
-		$rows = edd_get_logs( $this->scoped( $query ) + [ 'update_meta_cache' => true ] );
+		$rows = edd_get_logs( $this->scoped( $query ) );
 
 		$entries = array_map( [ Entry::class, 'from_log' ], array_filter( (array) $rows, 'is_object' ) );
 
@@ -361,20 +382,6 @@ final class Log {
 		);
 
 		return $entries[0] ?? null;
-	}
-
-	/**
-	 * Remove one entry, if it is this log's.
-	 *
-	 * @param int $id The entry's id.
-	 *
-	 * @return bool
-	 * @since 1.0.0
-	 */
-	public function delete( int $id ): bool {
-		$ids = $this->ids( [ 'id' => $id ], 1 );
-
-		return [] !== $ids && (bool) edd_delete_log( $ids[0] );
 	}
 
 	/**
@@ -477,16 +484,6 @@ final class Log {
 	}
 
 	/**
-	 * Clear out what is due now: what the daily job runs.
-	 *
-	 * @return int How many entries went.
-	 * @since 1.0.0
-	 */
-	public function prune(): int {
-		return $this->retention()->sweep();
-	}
-
-	/**
 	 * The daily clear-out's cron hook.
 	 *
 	 * @return string
@@ -499,10 +496,14 @@ final class Log {
 	/**
 	 * Name this log's type in EDD's log registry.
 	 *
-	 * Without it EDD's Logs settings list the type as "Unregistered log
-	 * type: …". Not prunable there: how long entries are kept is the
-	 * plugin's setting, and a second one on another screen would be two
-	 * answers to one question.
+	 * Without it the table on Tools > Logs > Settings lists the type as
+	 * "Unregistered log type: …". Not prunable there, and the clear-out
+	 * stays the library's own: EDD's log pruning is off by default twice
+	 * over, in EDD 3.7 -- a global switch, `log_pruning_enabled`
+	 * (src/Cron/Components/LogPruning.php:78), and each type `enabled` =>
+	 * false until it is turned on (src/Admin/Tools/LogSettings.php:164-167).
+	 * Left to it, the buyers' emails and IP addresses in these entries would
+	 * be kept for ever unless the store owner found both switches.
 	 *
 	 * @param array<string, array<string, mixed>> $types EDD's log types.
 	 *

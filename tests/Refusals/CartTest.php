@@ -40,4 +40,10 @@ final class CartTest extends TestCase {
 
 		$this->assertSame( [ 'Vocal Pack (Pro) × 2', 'Product #8' ], Cart::names( $entry ) );
 	}
+
+	public function test_a_total_is_written_as_edd_writes_money_in_the_entry_s_currency(): void {
+		$entry = new Entry( 1, '', 'blocked', 'DE', '', 0, [ 'total' => 1234.5, 'currency' => 'EUR' ] );
+
+		$this->assertSame( '€1,234.50', Cart::total( $entry ) );
+	}
 }

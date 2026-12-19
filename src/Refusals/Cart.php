@@ -164,18 +164,15 @@ final class Cart {
 	/**
 	 * An entry's total in its own currency, as EDD writes money.
 	 *
+	 * EDD's symbols are HTML entities ("&euro;"); decoded, so the list and
+	 * the export both get the character.
+	 *
 	 * @param Entry $entry The entry.
 	 *
 	 * @return string Not escaped.
 	 * @since 1.0.0
 	 */
 	public static function total( Entry $entry ): string {
-		if ( ! function_exists( 'edd_currency_filter' ) || ! function_exists( 'edd_format_amount' ) ) {
-			return number_format_i18n( $entry->total(), 2 );
-		}
-
-		$currency = '' !== $entry->currency() ? $entry->currency() : '';
-
-		return html_entity_decode( (string) edd_currency_filter( edd_format_amount( $entry->total(), true, $currency ), $currency ), ENT_QUOTES, 'UTF-8' );
+		return html_entity_decode( (string) edd_display_amount( $entry->total(), $entry->currency() ), ENT_QUOTES, 'UTF-8' );
 	}
 }

@@ -64,10 +64,9 @@ final class Privacy {
 	 * @return array<string, mixed>
 	 * @since 1.0.0
 	 */
-	public function group(): array {
+	private function group(): array {
 		$log     = $this->log;
 		$subject = (array) $log->setting( 'subject', [] );
-		$name    = $subject['name'] ?? null;
 
 		$fields = [
 			'date_created' => [
@@ -81,9 +80,7 @@ final class Privacy {
 			'subject'      => [
 				'label' => (string) ( $subject['label'] ?? __( 'Refused', 'sugarcommerce' ) ),
 				// By its name where the plugin gives one: "Germany", not "DE".
-				'value' => static fn( array $row, $entry ): string => $entry instanceof Entry
-					? ( is_callable( $name ) ? (string) $name( $entry ) : $entry->subject )
-					: '',
+				'value' => static fn( array $row, $entry ): string => $entry instanceof Entry ? $log->name( $entry ) : '',
 			],
 			'email'        => __( 'Email', 'sugarcommerce' ),
 		];

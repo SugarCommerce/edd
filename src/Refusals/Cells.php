@@ -23,6 +23,22 @@ defined( 'ABSPATH' ) || exit;
 final class Cells {
 
 	/**
+	 * What was refused: the plugin's own cell (`subject.cell`), or the
+	 * subject in bold.
+	 *
+	 * @param Log   $log   The log.
+	 * @param Entry $entry The entry.
+	 *
+	 * @return string
+	 * @since 1.0.0
+	 */
+	public static function subject( Log $log, Entry $entry ): string {
+		$cell = ( (array) $log->setting( 'subject', [] ) )['cell'] ?? null;
+
+		return is_callable( $cell ) ? (string) $cell( $entry ) : '<strong>' . esc_html( $entry->subject ) . '</strong>';
+	}
+
+	/**
 	 * Why: the reason, and the rule that matched under it.
 	 *
 	 * @param Log   $log   The log.
@@ -77,5 +93,17 @@ final class Cells {
 		}
 
 		return implode( '<br>', array_map( 'esc_html', $names ) );
+	}
+
+	/**
+	 * How much: the cart's total in its own currency.
+	 *
+	 * @param Entry $entry The entry.
+	 *
+	 * @return string
+	 * @since 1.0.0
+	 */
+	public static function total( Entry $entry ): string {
+		return esc_html( Cart::total( $entry ) );
 	}
 }

@@ -72,8 +72,6 @@ final class LogTest extends TestCase {
 		$this->assertSame( [ $mine ], $ids );
 		$this->assertNull( $this->log->entry( $other ) );
 		$this->assertSame( 1, $this->log->count() );
-		$this->assertFalse( $this->log->delete( $other ) );
-		$this->assertArrayHasKey( $other, $GLOBALS['refusals_logs'] );
 	}
 
 	public function test_an_entry_reads_its_reason_and_facts(): void {
@@ -128,7 +126,7 @@ final class LogTest extends TestCase {
 		$theirs = self::stored( 'gateway_error', $old );
 
 		$this->assertSame( 2, $this->log->sweep( gmdate( 'Y-m-d H:i:s', time() - 90 * DAY_IN_SECONDS ), 2 ) );
-		$this->assertSame( 1, $this->log->prune() );
+		$this->assertSame( 1, $this->log->retention()->sweep() );
 		$this->assertSame( [ $recent, $theirs ], array_keys( $GLOBALS['refusals_logs'] ) );
 	}
 
@@ -136,7 +134,7 @@ final class LogTest extends TestCase {
 		$log = new Log( 'test_shop', self::config( [ 'days' => static fn(): int => 0 ] ) );
 		self::stored( 'test_refusal', gmdate( 'Y-m-d H:i:s', time() - 900 * DAY_IN_SECONDS ) );
 
-		$this->assertSame( 0, $log->prune() );
+		$this->assertSame( 0, $log->retention()->sweep() );
 		$this->assertCount( 1, $GLOBALS['refusals_logs'] );
 	}
 

@@ -65,16 +65,17 @@ abstract class TestCase extends Base {
 	 * @param string $date    UTC.
 	 * @param string $email   The email.
 	 * @param string $reason  The reason.
+	 * @param string $subject What was refused.
 	 *
 	 * @return int
 	 */
-	protected static function stored( string $type = 'test_refusal', string $date = '', string $email = '', string $reason = 'blocked' ): int {
+	protected static function stored( string $type = 'test_refusal', string $date = '', string $email = '', string $reason = 'blocked', string $subject = 'DE' ): int {
 		$id = edd_add_log(
 			[
 				'object_type'  => null,
 				'object_id'    => 0,
 				'type'         => $type,
-				'title'        => 'DE',
+				'title'        => $subject,
 				'content'      => $email,
 				'date_created' => '' !== $date ? $date : gmdate( 'Y-m-d H:i:s' ),
 			]
