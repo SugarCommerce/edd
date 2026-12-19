@@ -1,6 +1,6 @@
 {
   "name": "sugarcommerce/edd",
-  "description": "Easy Digital Downloads helpers for plugins: admin columns, download fields, settings sections, email tags, exporters, importers, customer stats, log views, recount tools, conditions and abilities.",
+  "description": "Easy Digital Downloads helpers: columns, fields, emails and exports.",
   "homepage": "https://github.com/SugarCommerce/edd",
   "type": "library",
   "license": "GPL-2.0-or-later",
