@@ -64,8 +64,14 @@ final class ExportColumnsTest extends TestCase {
 		$headings = sugarcommerce_edd_hooked( 'edd_export_csv_cols_orders' )[0]['callback'];
 		$rows     = sugarcommerce_edd_hooked( 'edd_export_get_data_orders' )[0]['callback'];
 
+		// The export's type is read from the filter's name, as WordPress runs it.
+		$GLOBALS['sugarcommerce_edd_current_filter'] = 'edd_export_csv_cols_orders';
 		$this->assertSame( [ 'id' => 'Order ID', 'notes' => 'Notes' ], $headings( [ 'id' => 'Order ID' ] ) );
+
+		$GLOBALS['sugarcommerce_edd_current_filter'] = 'edd_export_get_data_orders';
 		$this->assertSame( [ [ 'id' => 7, 'notes' => 'note-for-7' ] ], $rows( [ [ 'id' => 7 ] ] ) );
+
+		unset( $GLOBALS['sugarcommerce_edd_current_filter'] );
 	}
 
 	/**

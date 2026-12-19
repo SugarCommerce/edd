@@ -41,12 +41,6 @@ final class RecountTools {
 	 */
 	private static array $tools = [];
 
-	/**
-	 * Whether the hooks are added.
-	 *
-	 * @var bool
-	 */
-	private static bool $hooked = false;
 
 	/**
 	 * Add tools to the Recount Stats dropdown.
@@ -81,12 +75,11 @@ final class RecountTools {
 			self::$tools[ (string) $key ] = array_intersect_key( $tool, array_flip( [ 'class', 'file', 'label', 'description' ] ) );
 		}
 
-		if ( [] !== self::$tools && ! self::$hooked ) {
-			self::$hooked = true;
-
+		if ( [] !== self::$tools ) {
 			add_action( 'edd_recount_tool_options', [ self::class, 'render_options' ] );
 			add_action( 'edd_recount_tool_descriptions', [ self::class, 'render_descriptions' ] );
 			add_action( 'edd_batch_export_class_include', [ self::class, 'load' ] );
+
 		}
 	}
 
@@ -148,6 +141,5 @@ final class RecountTools {
 	 */
 	public static function reset(): void {
 		self::$tools  = [];
-		self::$hooked = false;
 	}
 }

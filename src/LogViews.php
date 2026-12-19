@@ -39,12 +39,6 @@ final class LogViews {
 	 */
 	private static array $views = [];
 
-	/**
-	 * Whether the dropdown's filter is hooked.
-	 *
-	 * @var bool
-	 */
-	private static bool $hooked = false;
 
 	/**
 	 * Add a view to Tools > Logs.
@@ -80,17 +74,12 @@ final class LogViews {
 
 		$id = (string) $view['id'];
 
-		if ( ! isset( self::$views[ $id ] ) ) {
-			add_action( "edd_logs_view_{$id}", static fn() => self::show( $id ) );
-		}
-
 		self::$views[ $id ] = $view;
 
-		if ( ! self::$hooked ) {
-			self::$hooked = true;
+		// Adding the same callback again is harmless: WordPress keeps one.
+		add_action( "edd_logs_view_{$id}", [ self::class, 'show_current' ] );
 
-			add_filter( 'edd_log_views', [ self::class, 'add_to_list' ] );
-		}
+		add_filter( 'edd_log_views', [ self::class, 'add_to_list' ] );
 	}
 
 	/**
@@ -108,6 +97,15 @@ final class LogViews {
 		}
 
 		return $views;
+	}
+
+	/**
+	 * Draw the view EDD's Logs screen is showing: its id is in the action's name.
+	 *
+	 * @return void
+	 */
+	public static function show_current(): void {
+		self::show( substr( (string) current_action(), strlen( 'edd_logs_view_' ) ) );
 	}
 
 	/**
@@ -156,6 +154,5 @@ final class LogViews {
 	 */
 	public static function reset(): void {
 		self::$views  = [];
-		self::$hooked = false;
 	}
 }

@@ -47,12 +47,6 @@ final class Importers {
 	 */
 	private static array $importers = [];
 
-	/**
-	 * Whether the hooks are added.
-	 *
-	 * @var bool
-	 */
-	private static bool $hooked = false;
 
 	/**
 	 * Add an importer.
@@ -95,13 +89,9 @@ final class Importers {
 			$args
 		);
 
-		if ( ! self::$hooked ) {
-			self::$hooked = true;
-
-			add_filter( 'edd_accepted_importer_classes', [ self::class, 'accept' ] );
-			add_action( 'edd_batch_import_class_include', [ self::class, 'load' ] );
-			add_action( 'edd_tools_import_export_after', [ self::class, 'render' ] );
-		}
+		add_filter( 'edd_accepted_importer_classes', [ self::class, 'accept' ] );
+		add_action( 'edd_batch_import_class_include', [ self::class, 'load' ] );
+		add_action( 'edd_tools_import_export_after', [ self::class, 'render' ] );
 
 		return true;
 	}
@@ -223,6 +213,5 @@ final class Importers {
 	 */
 	public static function reset(): void {
 		self::$importers = [];
-		self::$hooked    = false;
 	}
 }

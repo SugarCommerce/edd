@@ -59,12 +59,11 @@ final class ExportColumns {
 			return;
 		}
 
-		if ( ! isset( self::$columns[ $type ] ) ) {
-			self::$columns[ $type ] = [];
+		self::$columns[ $type ] ??= [];
 
-			add_filter( "edd_export_csv_cols_{$type}", static fn( $cols ): array => self::headings( $type, (array) $cols ) );
-			add_filter( "edd_export_get_data_{$type}", static fn( $data ): array => self::rows( $type, (array) $data ) );
-		}
+		// Adding the same callback again is harmless: WordPress keeps one.
+		add_filter( "edd_export_csv_cols_{$type}", [ self::class, 'add_headings' ] );
+		add_filter( "edd_export_get_data_{$type}", [ self::class, 'add_cells' ] );
 
 		foreach ( $columns as $key => $column ) {
 			if ( ! isset( $column['label'], $column['callback'] ) || ! is_callable( $column['callback'] ) ) {
@@ -105,6 +104,28 @@ final class ExportColumns {
 		}
 
 		return $cols;
+	}
+
+	/**
+	 * EDD's headings filter for an export: its type is in the filter's name.
+	 *
+	 * @param mixed $cols EDD's headings, by key.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function add_headings( $cols ): array {
+		return self::headings( substr( (string) current_filter(), strlen( 'edd_export_csv_cols_' ) ), (array) $cols );
+	}
+
+	/**
+	 * EDD's rows filter for an export: its type is in the filter's name.
+	 *
+	 * @param mixed $data EDD's rows.
+	 *
+	 * @return array<int|string, mixed>
+	 */
+	public static function add_cells( $data ): array {
+		return self::rows( substr( (string) current_filter(), strlen( 'edd_export_get_data_' ) ), (array) $data );
 	}
 
 	/**

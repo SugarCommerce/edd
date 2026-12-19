@@ -37,12 +37,6 @@ final class PageTitles {
 	 */
 	private static array $titles = [];
 
-	/**
-	 * Whether the filter is hooked.
-	 *
-	 * @var bool
-	 */
-	private static bool $hooked = false;
 
 	/**
 	 * Name pages in EDD's header bar.
@@ -56,11 +50,7 @@ final class PageTitles {
 			self::$titles[ (string) $page ] = (string) $title;
 		}
 
-		if ( ! self::$hooked ) {
-			self::$hooked = true;
-
-			add_filter( 'edd_settings_page_title', [ self::class, 'title' ], 10, 2 );
-		}
+		add_filter( 'edd_settings_page_title', [ self::class, 'title' ], 10, 2 );
 	}
 
 	/**
@@ -82,6 +72,5 @@ final class PageTitles {
 	 */
 	public static function reset(): void {
 		self::$titles = [];
-		self::$hooked = false;
 	}
 }

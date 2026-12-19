@@ -72,12 +72,6 @@ final class Exporters {
 	 */
 	private static array $exports = [];
 
-	/**
-	 * Whether the hooks are added.
-	 *
-	 * @var bool
-	 */
-	private static bool $hooked = false;
 
 	/**
 	 * Add exports to Reports > Export.
@@ -131,12 +125,8 @@ final class Exporters {
 			];
 		}
 
-		if ( ! self::$hooked ) {
-			self::$hooked = true;
-
-			add_action( 'edd_export_init', [ self::class, 'register_with_edd' ] );
-			add_action( 'edd_export_form', [ self::class, 'render_fields' ] );
-		}
+		add_action( 'edd_export_init', [ self::class, 'register_with_edd' ] );
+		add_action( 'edd_export_form', [ self::class, 'render_fields' ] );
 	}
 
 	/**
@@ -185,7 +175,6 @@ final class Exporters {
 	 */
 	public static function reset(): void {
 		self::$exports = [];
-		self::$hooked  = false;
 	}
 
 	/**

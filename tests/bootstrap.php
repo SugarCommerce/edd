@@ -63,12 +63,7 @@ if ( ! function_exists( 'add_action' ) ) {
 	 * @return bool
 	 */
 	function add_action( string $hook, $callback, int $priority = 10, int $args = 1 ): bool {
-		$GLOBALS['sugarcommerce_edd']['actions'][ $hook ][] = [
-			'callback' => $callback,
-			'priority' => $priority,
-		];
-
-		return true;
+		return add_filter( $hook, $callback, $priority, $args );
 	}
 }
 
@@ -282,6 +277,13 @@ if ( ! function_exists( 'add_filter' ) ) {
 	 * @return bool
 	 */
 	function add_filter( string $hook, $callback, int $priority = 10, int $args = 1 ): bool {
+		// As WordPress does: the same callback at the same priority is kept once.
+		foreach ( $GLOBALS['sugarcommerce_edd']['actions'][ $hook ] ?? [] as $added ) {
+			if ( $added['callback'] === $callback && $added['priority'] === $priority ) {
+				return true;
+			}
+		}
+
 		$GLOBALS['sugarcommerce_edd']['actions'][ $hook ][] = [
 			'callback' => $callback,
 			'priority' => $priority,
@@ -526,6 +528,17 @@ if ( ! function_exists( 'current_filter' ) ) {
 	 */
 	function current_filter(): string {
 		return $GLOBALS['sugarcommerce_edd_current_filter'] ?? '';
+	}
+}
+
+if ( ! function_exists( 'current_action' ) ) {
+	/**
+	 * The action running now: the same as current_filter(), as in WordPress.
+	 *
+	 * @return string
+	 */
+	function current_action(): string {
+		return current_filter();
 	}
 }
 

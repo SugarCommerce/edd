@@ -100,12 +100,6 @@ final class Abilities {
 	 */
 	private static array $definitions = [];
 
-	/**
-	 * Whether the filter is hooked.
-	 *
-	 * @var bool
-	 */
-	private static bool $hooked = false;
 
 	/**
 	 * Put a plugin's abilities on EDD's list.
@@ -133,11 +127,7 @@ final class Abilities {
 
 		unset( self::$definitions[ $id ] );
 
-		if ( ! self::$hooked ) {
-			self::$hooked = true;
-
-			add_filter( 'edd/abilities/registered', [ self::class, 'add' ] );
-		}
+		add_filter( 'edd/abilities/registered', [ self::class, 'add' ] );
 	}
 
 	/**
@@ -240,7 +230,6 @@ final class Abilities {
 	public static function reset(): void {
 		self::$sets        = [];
 		self::$definitions = [];
-		self::$hooked      = false;
 	}
 
 	/**
