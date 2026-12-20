@@ -15,6 +15,8 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\EDD\Conditions\Data;
 
+use SugarCommerce\Conditions\Helpers\Address;
+
 /**
  * Class Checkout
  *

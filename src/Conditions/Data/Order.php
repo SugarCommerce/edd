@@ -16,6 +16,7 @@ declare( strict_types=1 );
 namespace SugarCommerce\EDD\Conditions\Data;
 
 use SugarCommerce\EDD\Conditions\Data\Customer as CustomerHelper;
+use SugarCommerce\Conditions\Helpers\Address;
 use SugarCommerce\Conditions\Helpers\DateTime;
 use SugarCommerce\Conditions\Helpers\Parse;
 use EDD\Orders\Order as EDD_Order;
