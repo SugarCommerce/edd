@@ -30,6 +30,8 @@ select to its options), never a second copy of what EDD does.
 * Register your plugin's abilities as EDD's own (`edd/<slug>`), from short
   definitions, so they sit in EDD's category and its "let AI change store
   data" switch covers every write
+* Make a single-use discount code that only one customer may spend -- by
+  customer record or by email -- and switch it off again while unspent
 * Keep a log of refused checkouts in EDD's own logs table, with a view on
   Tools > Logs, a "let them through" action, a daily clear-out and personal
   data export
@@ -207,6 +209,40 @@ input against the schema, refusing properties it does not name, before
 `execute` runs. `meta` is added to EDD's, so sugarcommerce/cli's `meta.cli`
 still reaches the command line. A write whose class is a `ReadAbility` is left
 off the list, so nothing that changes the store slips past the switch.
+
+## A code for one customer
+
+EDD's discounts have no "this customer only", so `Discounts\CustomerCodes`
+keeps the owner in the discount's meta, under your plugin's own key, and
+refuses the code to anybody else at the checkout. The codes are your
+plugin's to draw (sugarcommerce/security's `Code`, as a rule); one another
+discount already has is drawn again.
+
+```php
+use SugarCommerce\EDD\Discounts\CustomerCodes;
+use SugarCommerce\Security\Code;
+
+$codes = new CustomerCodes( 'my_plugin_customer' );
+$codes->hooks(); // where the plugin loads: refuse the codes to anybody else
+
+$id = $codes->make(
+	[
+		'name'              => 'Thank you, order #1042',
+		'amount_type'       => 'percent',
+		'amount'            => 10,
+		'min_charge_amount' => 20,
+		'end_date'          => CustomerCodes::ends( 30 ), // the end of the store's day, 30 days on
+	],
+	$customer_id, // or an email address, for somebody not a customer yet
+	static fn(): string => Code::discount( 'THANKS', 8 )
+);
+
+CustomerCodes::rate( 'percent', 10 );   // "10%"
+CustomerCodes::take_back( $id );        // switched off, if nobody spent it
+```
+
+It is single use and once a customer unless the fields say otherwise; any
+other field is as `edd_add_discount()` takes it.
 
 ## A log of refused checkouts
 
